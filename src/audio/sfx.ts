@@ -27,6 +27,10 @@ export const ALL_AUDIO_EVENT_KINDS: readonly AudioEventKind[] = [
   'voice_victory',
   'voice_defeat',
   'voice_repair_done',
+  'voice_taunt_rat',
+  'voice_taunt_snake',
+  'voice_taunt_pig',
+  'voice_taunt_wolf',
 ] as const;
 
 type AudioContextCtor = new () => AudioContext;
@@ -66,7 +70,7 @@ export class MedievalAudio {
    * attaches the medieval background score, and begins playback (unless muted).
    * Safe no-op in headless/Node environments without Web Audio.
    */
-  public unlock(): void {
+  public unlock(skipWelcome = false): void {
     const ctx = this.ensureContext();
     if (!ctx) {
       return;
@@ -78,6 +82,10 @@ export class MedievalAudio {
       this.score.setDucked(speaking);
     });
     this.voices.setMasterMuted(this.muted);
+
+    if (skipWelcome) {
+      this.welcomed = true;
+    }
 
     const playWelcomeOnce = (): void => {
       if (!this.welcomed && !this.muted) {
@@ -259,6 +267,18 @@ export class MedievalAudio {
         break;
       case 'voice_repair_done':
         this.voices.play('repair_done', 'normal');
+        break;
+      case 'voice_taunt_rat':
+        this.voices.play('taunt_rat', 'high');
+        break;
+      case 'voice_taunt_snake':
+        this.voices.play('taunt_snake', 'high');
+        break;
+      case 'voice_taunt_pig':
+        this.voices.play('taunt_pig', 'high');
+        break;
+      case 'voice_taunt_wolf':
+        this.voices.play('taunt_wolf', 'high');
         break;
       default: {
         const exhaustive: never = kind;

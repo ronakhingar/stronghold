@@ -1,4 +1,5 @@
 import { getBuildingAt } from './buildings';
+import { getCampaignChapter } from './campaign';
 import { spawnUnit } from './combat';
 import { getTile } from './map';
 import { findNearestWalkableTile, isTileWalkable } from './pathfinding';
@@ -8,9 +9,27 @@ import type {
   SiegeState,
   SimState,
   TileCoord,
+  VillainId,
   WaveDef,
   WaveSpawnSide,
 } from './types';
+
+const VILLAIN_TAUNT_AUDIO: Record<VillainId, AudioEventKind> = {
+  rat: 'voice_taunt_rat',
+  snake: 'voice_taunt_snake',
+  pig: 'voice_taunt_pig',
+  wolf: 'voice_taunt_wolf',
+};
+
+/**
+ * Returns the active wave definitions for the current simulation (campaign chapter or default skirmish).
+ */
+export function getActiveWaveDefs(state: SimState): readonly WaveDef[] {
+  if (state.campaign?.active && state.campaign.chapterId !== null) {
+    return getCampaignChapter(state.campaign.chapterId)?.waves ?? SIEGE_WAVES;
+  }
+  return SIEGE_WAVES;
+}
 
 const MAX_AUDIO_EVENTS = 32;
 const COUNTDOWN_EPSILON = 1e-9;
@@ -223,11 +242,12 @@ export function launchNextWave(state: SimState): boolean {
   if (state.siege.phase !== 'prep') {
     return false;
   }
-  if (state.siege.currentWave >= SIEGE_WAVES.length) {
+  const activeWaves = getActiveWaveDefs(state);
+  if (state.siege.currentWave >= activeWaves.length) {
     return false;
   }
 
-  const def = SIEGE_WAVES[state.siege.currentWave];
+  const def = activeWaves[state.siege.currentWave];
   state.siege.currentWave += 1;
   state.siege.phase = 'active';
   state.siege.countdownSeconds = 0;
@@ -251,6 +271,15 @@ export function launchNextWave(state: SimState): boolean {
   state.siege.enemiesRemaining = countLiveEnemies(state);
   emitAudioEvent(state, 'war_horn');
   emitAudioEvent(state, 'voice_wave_incoming');
+  if (state.campaign?.active) {
+    const chapter =
+      state.campaign.chapterId !== null ? getCampaignChapter(state.campaign.chapterId) : null;
+    const villainId = state.campaign.villainId ?? chapter?.villainId ?? null;
+    state.campaign.villainTauntVisible = true;
+    if (villainId) {
+      emitAudioEvent(state, VILLAIN_TAUNT_AUDIO[villainId]);
+    }
+  }
   pushScribeAlert(state, 'danger', def.announceText);
 
   return true;
@@ -298,11 +327,20 @@ export function tickWaves(state: SimState, dt: number): void {
   }
 
   if (state.siege.phase === 'active' && enemiesRemaining === 0) {
+    const activeWaves = getActiveWaveDefs(state);
     const waveNumber = state.siege.currentWave;
-    const def = SIEGE_WAVES[waveNumber - 1];
+    const def = activeWaves[waveNumber - 1];
     const bountyGold = def ? def.bountyGold : 0;
 
     if (waveNumber >= state.siege.totalWaves) {
+      if (state.campaign?.active) {
+        if (!state.campaign.objectiveProgress.wavesMet && bountyGold > 0) {
+          state.resources.gold += bountyGold;
+        }
+        // Final victory check is deferred to tickCampaign(state) so economic/popularity goals are enforced.
+        return;
+      }
+
       if (bountyGold > 0) {
         state.resources.gold += bountyGold;
       }
@@ -323,7 +361,7 @@ export function tickWaves(state: SimState, dt: number): void {
         `Wave ${waveNumber} repelled! +${bountyGold} Gold bounty.`,
       );
 
-      const nextDef = SIEGE_WAVES[waveNumber];
+      const nextDef = activeWaves[waveNumber];
       state.siege.phase = 'prep';
       state.siege.countdownSeconds = nextDef.prepSeconds;
       state.siege.activeWaveTitle = nextDef.title;

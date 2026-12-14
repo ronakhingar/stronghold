@@ -23,6 +23,12 @@ import {
   type RepairBuildingResult,
 } from './buildings';
 import {
+  createDefaultCampaignState,
+  evaluateCampaignObjectives,
+  getCampaignChapter,
+  tickCampaign,
+} from './campaign';
+import {
   commandUnitsAttack,
   commandUnitsMove,
   recruitUnit as recruitUnitOnState,
@@ -39,6 +45,7 @@ import type {
   Building,
   BuildingOrientation,
   BuildingType,
+  CampaignChapter,
   MapData,
   RationLevel,
   Resources,
@@ -241,6 +248,56 @@ export class GameEngine {
   }
 
   /**
+   * Initializes a Story Campaign chapter with its map seed, starting resources, waves, and objectives.
+   */
+  public startCampaignChapter(chapterId: number): CampaignChapter | null {
+    const chapter = getCampaignChapter(chapterId);
+    if (!chapter) {
+      return null;
+    }
+
+    const map = generateValleyMap(48, 48, chapter.mapSeed);
+    this.state = initializeCastleCore(map);
+    this.state.resources = {
+      ...this.state.resources,
+      ...chapter.startingResources,
+    };
+    this.state.campaign = createDefaultCampaignState(chapter);
+    this.state.campaign.objectiveProgress = evaluateCampaignObjectives(this.state);
+
+    const firstWave = chapter.waves[0];
+    this.state.siege = {
+      currentWave: 0,
+      totalWaves: chapter.waves.length,
+      phase: 'prep',
+      countdownSeconds: firstWave ? firstWave.prepSeconds : 90,
+      activeWaveTitle: firstWave ? firstWave.title : '',
+      enemiesRemaining: 0,
+      totalEnemiesKilled: 0,
+      wallsBreached: 0,
+    };
+
+    this.state.tick = 0;
+    this.state.timeSeconds = 0;
+    this.state.speed = 1;
+    this.lastActiveSpeed = 1;
+    this.accumulator = 0;
+
+    return chapter;
+  }
+
+  /**
+   * Resets the simulation to default 5-wave Skirmish mode.
+   */
+  public startSkirmish(seed = 1066): void {
+    const freshMap = generateValleyMap(48, 48, seed);
+    this.state = initializeCastleCore(freshMap);
+    this.state.speed = 1;
+    this.lastActiveSpeed = 1;
+    this.accumulator = 0;
+  }
+
+  /**
    * Advances simulation using a fixed-timestep accumulator.
    * Clamps huge frame deltas to MAX_FRAME_DELTA (0.25s) to prevent spiral of death.
    */
@@ -292,6 +349,7 @@ export class GameEngine {
     tickPopularity(this.state, FIXED_DT);
     tickCombat(this.state, FIXED_DT);
     tickWaves(this.state, FIXED_DT);
+    tickCampaign(this.state);
   }
 
   private getAlpha(): number {

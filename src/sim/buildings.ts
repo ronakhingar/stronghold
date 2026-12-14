@@ -1,3 +1,4 @@
+import { createDefaultCampaignState } from './campaign';
 import { getTile } from './map';
 import { createInitialPopularity, refreshPopularityMetrics } from './popularity';
 import type {
@@ -1300,5 +1301,6 @@ export function initializeCastleCore(map: MapData): SimState {
     gameStatus: 'playing',
     rubble: [],
     audioEvents: [],
+    campaign: createDefaultCampaignState(null),
   };
 }

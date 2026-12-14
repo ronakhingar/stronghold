@@ -16,7 +16,16 @@ export type VoiceClipKey =
   | 'infantry_ready'
   | 'infantry_move'
   | 'infantry_attack'
-  | 'lord_select';
+  | 'lord_select'
+  | 'taunt_rat'
+  | 'taunt_snake'
+  | 'taunt_pig'
+  | 'taunt_wolf'
+  | 'brief_ch1'
+  | 'brief_ch2'
+  | 'brief_ch3'
+  | 'brief_ch4'
+  | 'brief_ch5';
 
 export const VOICE_CLIP_KEYS: readonly VoiceClipKey[] = [
   'welcome',
@@ -37,6 +46,15 @@ export const VOICE_CLIP_KEYS: readonly VoiceClipKey[] = [
   'infantry_move',
   'infantry_attack',
   'lord_select',
+  'taunt_rat',
+  'taunt_snake',
+  'taunt_pig',
+  'taunt_wolf',
+  'brief_ch1',
+  'brief_ch2',
+  'brief_ch3',
+  'brief_ch4',
+  'brief_ch5',
 ] as const;
 
 export type VoicePriority = 'normal' | 'high';

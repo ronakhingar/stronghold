@@ -205,7 +205,11 @@ export type AudioEventKind =
   | 'voice_wave_incoming'
   | 'voice_victory'
   | 'voice_defeat'
-  | 'voice_repair_done';
+  | 'voice_repair_done'
+  | 'voice_taunt_rat'
+  | 'voice_taunt_snake'
+  | 'voice_taunt_pig'
+  | 'voice_taunt_wolf';
 
 export interface AudioEvent {
   id: number;
@@ -375,6 +379,55 @@ export interface PopularityState {
   lastGoldDelta: number;
 }
 
+export type VillainId = 'rat' | 'snake' | 'pig' | 'wolf';
+
+export interface CampaignGoal {
+  minWood?: number;
+  minFood?: number;
+  minPop?: number;
+  minPopularity?: number;
+  surviveWaves: boolean;
+}
+
+export interface CampaignChapter {
+  id: number;
+  act: string;
+  title: string;
+  subtitle: string;
+  villainId: VillainId;
+  villainName: string;
+  villainTitle: string;
+  mapSeed: number;
+  startingResources: Partial<Resources>;
+  waves: WaveDef[];
+  goal: CampaignGoal;
+  briefing: {
+    longarm: string;
+    woolsack: string;
+    villainTaunt: string;
+    voiceKey: string;
+  };
+  victoryText: string;
+}
+
+export interface CampaignObjectiveProgress {
+  woodMet: boolean;
+  foodMet: boolean;
+  popMet: boolean;
+  popularityMet: boolean;
+  wavesMet: boolean;
+  allMet: boolean;
+}
+
+export interface CampaignState {
+  active: boolean;
+  chapterId: number | null;
+  villainId: VillainId | null;
+  villainTauntVisible: boolean;
+  villainTauntText: string;
+  objectiveProgress: CampaignObjectiveProgress;
+}
+
 export interface SimState {
   tick: number;
   timeSeconds: number;
@@ -395,6 +448,7 @@ export interface SimState {
   gameStatus: GameStatus;
   rubble: RubblePatch[];
   audioEvents: AudioEvent[];
+  campaign: CampaignState;
 }
 
 export interface ScreenPoint {

@@ -19,6 +19,7 @@ import {
   type RepairBuildingResult,
 } from './sim/buildings';
 import { UNIT_DEFS, type RecruitableUnitType, type RecruitUnitResult } from './sim/combat';
+import { getCampaignChapter } from './sim/campaign';
 import { GameEngine } from './sim/engine';
 import { gridToScreenRotated, screenToTileRotated } from './sim/iso';
 import { generateValleyMap, getMapStats, getTile } from './sim/map';
@@ -41,6 +42,7 @@ import type {
   UnitFaction,
   UnitType,
 } from './sim/types';
+import { CampaignModal } from './ui/campaignModal';
 import { ContextPopover, type ContextTarget } from './ui/contextPopover';
 import { MinimapController } from './ui/minimap';
 import { ScribeHud, type BuildTab } from './ui/scribeHud';
@@ -103,6 +105,11 @@ declare global {
       setGatehouseAutoMode: (buildingId: number) => boolean;
       openContextAtTile: (tx: number, ty: number) => boolean;
       getContextPopoverState: () => { open: boolean; target: ContextTarget };
+      startCampaignChapter: (chapterId: number) => boolean;
+      startSkirmish: (seed?: number) => void;
+      openCampaignModal: (chapterId?: number) => void;
+      closeCampaignModal: () => void;
+      isCampaignModalOpen: () => boolean;
     };
   }
 }
@@ -270,6 +277,8 @@ function boot(): void {
   let hud: ScribeHud;
   let minimap: MinimapController;
   let contextPopover: ContextPopover;
+  let campaignModal: CampaignModal;
+  let recordedCampaignVictoryChapter: number | null = null;
 
   const updateAutoOrientationFromHover = (): void => {
     if (
@@ -718,13 +727,13 @@ function boot(): void {
     return launched;
   };
 
-  const handleRestartGame = (seed?: number): void => {
-    engine.resetGame(seed);
+  const resetUiAfterModeStart = (): void => {
     engine.drainAudioEvents();
     audio.setMusicMood('peace');
     selectedBuildTool = null;
     repairToolActive = false;
     selectedBuildingId = null;
+    recordedCampaignVictoryChapter = null;
     contextPopover.close();
     placementOrientation = 'ew';
     manualOrientationLocked = false;
@@ -744,7 +753,32 @@ function boot(): void {
     syncHudNow();
     hud.updateInspector(freshState, hoveredTile, selectedBuildingId, selectedBuildTool);
     minimap.render(freshState);
-    hud.showToast('A fresh campaign begins at Ironkeep!', 'info');
+  };
+
+  const handleRestartGame = (seed?: number): void => {
+    engine.resetGame(seed);
+    resetUiAfterModeStart();
+    hud.showToast('A fresh battle begins at Ironkeep!', 'info');
+  };
+
+  const handleStartCampaignChapter = (chapterId: number): boolean => {
+    const chapter = engine.startCampaignChapter(chapterId);
+    if (!chapter) {
+      return false;
+    }
+    resetUiAfterModeStart();
+    campaignModal.close();
+    audio.unlock(true);
+    audio.playVoice(`brief_ch${chapter.id}` as VoiceClipKey, 'high');
+    hud.showToast(`Chapter ${chapter.id}: ${chapter.title}`, 'info');
+    return true;
+  };
+
+  const handleStartSkirmish = (seed?: number): void => {
+    engine.startSkirmish(seed);
+    resetUiAfterModeStart();
+    campaignModal.close();
+    hud.showToast('Skirmish mode started at Ironkeep!', 'info');
   };
 
   const handleToggleMute = (): boolean => {
@@ -816,6 +850,19 @@ function boot(): void {
     },
     onRestartGame: () => {
       handleRestartGame();
+    },
+    onOpenCampaign: () => {
+      const curId = engine.getState().campaign.chapterId;
+      campaignModal.open(curId ?? undefined);
+    },
+    onNextChapter: () => {
+      const curId = engine.getState().campaign.chapterId;
+      if (curId !== null && curId < 5) {
+        const nextChapter = getCampaignChapter(curId + 1);
+        if (nextChapter) {
+          handleStartCampaignChapter(nextChapter.id);
+        }
+      }
     },
     onToggleMute: handleToggleMute,
     onToggleMusic: () => {
@@ -1362,6 +1409,20 @@ function boot(): void {
   hud.updateInspector(engine.getState(), hoveredTile, selectedBuildingId, selectedBuildTool);
   minimap.render(engine.getState());
 
+  campaignModal = new CampaignModal(hudRoot, {
+    onStartChapter: (chapterId) => {
+      handleStartCampaignChapter(chapterId);
+    },
+    onStartSkirmish: () => {
+      handleStartSkirmish();
+    },
+    onPlayBriefing: (chapterId) => {
+      audio.unlock(true);
+      audio.playVoice(`brief_ch${chapterId}` as VoiceClipKey, 'high');
+    },
+  });
+  campaignModal.open(1);
+
   // Expose live inspection & automation handle (Phases 1–7 hooks).
   window.__IRONKEEP__ = {
     engine,
@@ -1443,6 +1504,11 @@ function boot(): void {
       open: contextPopover.isOpen(),
       target: contextPopover.getTarget(),
     }),
+    startCampaignChapter: handleStartCampaignChapter,
+    startSkirmish: handleStartSkirmish,
+    openCampaignModal: (chapterId?: number) => campaignModal.open(chapterId),
+    closeCampaignModal: () => campaignModal.close(),
+    isCampaignModalOpen: () => campaignModal.isOpen(),
   };
 
   // Main requestAnimationFrame loop.
@@ -1507,6 +1573,15 @@ function boot(): void {
     const { alpha } = engine.step(dt);
     audio.playBatch(engine.drainAudioEvents());
     const state = engine.getState();
+    if (
+      state.gameStatus === 'victory' &&
+      state.campaign.active &&
+      state.campaign.chapterId !== null &&
+      recordedCampaignVictoryChapter !== state.campaign.chapterId
+    ) {
+      recordedCampaignVictoryChapter = state.campaign.chapterId;
+      campaignModal.markChapterWon(state.campaign.chapterId);
+    }
     const desiredMood: MusicMood =
       state.gameStatus !== 'playing'
         ? 'ended'

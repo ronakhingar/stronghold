@@ -1,9 +1,11 @@
 import type { BuildTool } from '../render/renderer';
 import { BUILDING_DEFS, countDamagedOrBreached, getBuildingAt } from '../sim/buildings';
+import { getCampaignChapter } from '../sim/campaign';
 import { UNIT_DEFS, type RecruitableUnitType } from '../sim/combat';
 import { getCompassLabel } from '../sim/iso';
 import { getTile } from '../sim/map';
 import { RATION_CONFIG, TAX_CONFIG } from '../sim/popularity';
+import { getVillainPortraitHtml } from './campaignModal';
 import type {
   Building,
   BuildingOrientation,
@@ -46,6 +48,8 @@ export interface ScribeHudCallbacks {
   onSpawnSkirmish: () => void;
   onSendWaveNow: () => void;
   onRestartGame: () => void;
+  onOpenCampaign?: () => void;
+  onNextChapter?: () => void;
   onToggleMute: () => boolean;
   onToggleMusic: () => void;
   onToggleVoice: () => void;
@@ -479,6 +483,10 @@ export class ScribeHud {
 
   private activeTab: BuildTab = 'industry';
   private toastTimeoutId: number | null = null;
+  private tauntTimeoutId: number | null = null;
+  private lastTauntKey = '';
+  private tauntDismissedKey = '';
+  private lastObjectiveSig = '';
   private lastInspectorKey = '';
 
   // Top bar elements
@@ -486,6 +494,7 @@ export class ScribeHud {
   private readonly btn1x: HTMLButtonElement;
   private readonly btn2x: HTMLButtonElement;
   private readonly btnKeep: HTMLButtonElement;
+  private readonly btnCampaign: HTMLButtonElement;
   private readonly btnZoomOut: HTMLButtonElement;
   private readonly btnZoomIn: HTMLButtonElement;
   private readonly btnEdgeScroll: HTMLButtonElement;
@@ -519,6 +528,14 @@ export class ScribeHud {
   private readonly siegeBadgeEl: HTMLSpanElement;
   private readonly siegeTextEl: HTMLSpanElement;
   private readonly btnSendWave: HTMLButtonElement;
+  private readonly objectivePillEl: HTMLDivElement;
+
+  // Warlord Taunt Corner Popup elements
+  private readonly villainTauntEl: HTMLDivElement;
+  private readonly villainTauntPortraitEl: HTMLDivElement;
+  private readonly villainTauntNameEl: HTMLSpanElement;
+  private readonly villainTauntTextEl: HTMLDivElement;
+  private readonly btnDismissTaunt: HTMLButtonElement;
 
   // Victory / Defeat Modal elements
   private readonly endgameModalEl: HTMLDivElement;
@@ -531,7 +548,9 @@ export class ScribeHud {
   private readonly endgameBreachesEl: HTMLSpanElement;
   private readonly endgamePopEl: HTMLSpanElement;
   private readonly endgameGoldEl: HTMLSpanElement;
+  private readonly btnNextChapter: HTMLButtonElement;
   private readonly btnRestartGame: HTMLButtonElement;
+  private readonly btnOpenCampaignEnd: HTMLButtonElement;
 
   // Left dock elements (Compass Rose + Minimap + Inspector)
   private readonly btnRotateViewCCW: HTMLButtonElement;
@@ -648,6 +667,7 @@ export class ScribeHud {
             <button id="ik-btn-1x" class="ik-btn" type="button" title="Normal Speed (1)">1×</button>
             <button id="ik-btn-2x" class="ik-btn" type="button" title="Fast Speed (2)">2×</button>
             <button id="ik-btn-keep" class="ik-btn" type="button" title="Re-center on Keep (H / Home)">⌖ Keep</button>
+            <button id="ik-btn-campaign" class="ik-btn ik-campaign-btn" type="button" data-action="open-campaign" title="Open Story Campaign Map">📜 Campaign</button>
           </div>
         </div>
 
@@ -692,6 +712,19 @@ export class ScribeHud {
         <button id="ik-btn-send-wave" class="ik-siege-call-btn" type="button" data-action="send-wave" title="Summon the next siege wave immediately">Call Wave</button>
       </div>
 
+      <div id="ik-objective-pill" class="ik-objective-pill hidden" role="status" aria-live="polite"></div>
+
+      <aside id="ik-villain-taunt" class="ik-villain-taunt hidden" role="status" aria-live="polite">
+        <div id="ik-villain-taunt-portrait" class="ik-villain-taunt-portrait"></div>
+        <div class="ik-villain-taunt-body">
+          <div class="ik-villain-taunt-head">
+            <span id="ik-villain-taunt-name" class="ik-villain-taunt-name">The Rat</span>
+            <button id="ik-btn-dismiss-taunt" class="ik-villain-taunt-close" type="button" aria-label="Dismiss Warlord Taunt">✕</button>
+          </div>
+          <div id="ik-villain-taunt-text" class="ik-villain-taunt-text"></div>
+        </div>
+      </aside>
+
       <aside id="ik-help-card" class="ik-panel ik-help-card hidden" role="dialog" aria-label="Ironkeep Quick Guide">
         <div class="ik-help-head">
           <span class="ik-help-title">Royal Field Guide — Valley of Ironkeep</span>
@@ -717,7 +750,11 @@ export class ScribeHud {
             <div class="ik-chronicle-stat"><span>Final Popularity</span><strong id="ik-end-pop">65</strong></div>
             <div class="ik-chronicle-stat"><span>Treasury Gold</span><strong id="ik-end-gold">0</strong></div>
           </div>
-          <button id="ik-btn-restart-game" class="ik-restart-btn" type="button" data-action="restart-game">Play Again</button>
+          <div class="ik-endgame-actions">
+            <button id="ik-btn-next-chapter" class="ik-next-chapter-btn hidden" type="button" data-action="next-chapter">Next Chapter →</button>
+            <button id="ik-btn-restart-game" class="ik-restart-btn" type="button" data-action="restart-game">Play Again</button>
+            <button id="ik-btn-open-campaign-end" class="ik-campaign-end-btn" type="button" data-action="open-campaign-from-end">Campaign Map</button>
+          </div>
         </div>
       </div>
 
@@ -913,6 +950,7 @@ export class ScribeHud {
     this.btn1x = hudRoot.querySelector('#ik-btn-1x') as HTMLButtonElement;
     this.btn2x = hudRoot.querySelector('#ik-btn-2x') as HTMLButtonElement;
     this.btnKeep = hudRoot.querySelector('#ik-btn-keep') as HTMLButtonElement;
+    this.btnCampaign = hudRoot.querySelector('#ik-btn-campaign') as HTMLButtonElement;
     this.btnZoomOut = hudRoot.querySelector('#ik-btn-zoom-out') as HTMLButtonElement;
     this.btnZoomIn = hudRoot.querySelector('#ik-btn-zoom-in') as HTMLButtonElement;
     this.btnEdgeScroll = hudRoot.querySelector('#ik-btn-edge-scroll') as HTMLButtonElement;
@@ -931,6 +969,14 @@ export class ScribeHud {
     this.siegeBadgeEl = hudRoot.querySelector('#ik-siege-badge') as HTMLSpanElement;
     this.siegeTextEl = hudRoot.querySelector('#ik-siege-text') as HTMLSpanElement;
     this.btnSendWave = hudRoot.querySelector('#ik-btn-send-wave') as HTMLButtonElement;
+    this.objectivePillEl = hudRoot.querySelector('#ik-objective-pill') as HTMLDivElement;
+
+    // Warlord Taunt Corner Popup elements
+    this.villainTauntEl = hudRoot.querySelector('#ik-villain-taunt') as HTMLDivElement;
+    this.villainTauntPortraitEl = hudRoot.querySelector('#ik-villain-taunt-portrait') as HTMLDivElement;
+    this.villainTauntNameEl = hudRoot.querySelector('#ik-villain-taunt-name') as HTMLSpanElement;
+    this.villainTauntTextEl = hudRoot.querySelector('#ik-villain-taunt-text') as HTMLDivElement;
+    this.btnDismissTaunt = hudRoot.querySelector('#ik-btn-dismiss-taunt') as HTMLButtonElement;
 
     // Victory / Defeat Modal elements
     this.endgameModalEl = hudRoot.querySelector('#ik-endgame-modal') as HTMLDivElement;
@@ -943,7 +989,9 @@ export class ScribeHud {
     this.endgameBreachesEl = hudRoot.querySelector('#ik-end-breaches') as HTMLSpanElement;
     this.endgamePopEl = hudRoot.querySelector('#ik-end-pop') as HTMLSpanElement;
     this.endgameGoldEl = hudRoot.querySelector('#ik-end-gold') as HTMLSpanElement;
+    this.btnNextChapter = hudRoot.querySelector('#ik-btn-next-chapter') as HTMLButtonElement;
     this.btnRestartGame = hudRoot.querySelector('#ik-btn-restart-game') as HTMLButtonElement;
+    this.btnOpenCampaignEnd = hudRoot.querySelector('#ik-btn-open-campaign-end') as HTMLButtonElement;
 
     this.resEls = {
       wood: hudRoot.querySelector('#ik-res-wood') as HTMLSpanElement,
@@ -1025,6 +1073,7 @@ export class ScribeHud {
     this.btn1x.addEventListener('click', () => this.callbacks.onSetSpeed(1));
     this.btn2x.addEventListener('click', () => this.callbacks.onSetSpeed(2));
     this.btnKeep.addEventListener('click', () => this.callbacks.onCenterKeep());
+    this.btnCampaign.addEventListener('click', () => this.callbacks.onOpenCampaign?.());
 
     this.btnZoomOut.addEventListener('click', () => this.callbacks.onZoomOut());
     this.btnZoomIn.addEventListener('click', () => this.callbacks.onZoomIn());
@@ -1060,9 +1109,33 @@ export class ScribeHud {
       this.callbacks.onSendWaveNow();
     });
 
+    this.btnNextChapter.addEventListener('click', () => {
+      this.callbacks.onNextChapter?.();
+    });
+
     this.btnRestartGame.addEventListener('click', () => {
       this.callbacks.onRestartGame();
     });
+
+    this.btnOpenCampaignEnd.addEventListener('click', () => {
+      this.callbacks.onOpenCampaign?.();
+    });
+
+    const dismissTaunt = (): void => {
+      if (this.lastTauntKey) {
+        this.tauntDismissedKey = this.lastTauntKey;
+      }
+      if (this.tauntTimeoutId !== null) {
+        window.clearTimeout(this.tauntTimeoutId);
+        this.tauntTimeoutId = null;
+      }
+      this.villainTauntEl.classList.add('hidden');
+    };
+    this.btnDismissTaunt.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dismissTaunt();
+    });
+    this.villainTauntEl.addEventListener('click', dismissTaunt);
 
     this.rotateBtn.addEventListener('click', () => {
       this.callbacks.onRotatePlacement?.();
@@ -1436,6 +1509,91 @@ export class ScribeHud {
       this.siegeBannerEl.classList.add('hidden');
     }
 
+    // 8b. Campaign Live Objective Tracker Pill
+    const campaign = state.campaign;
+    const activeChapter =
+      campaign?.active && campaign.chapterId !== null
+        ? getCampaignChapter(campaign.chapterId)
+        : null;
+    if (activeChapter && state.gameStatus === 'playing') {
+      const prog = campaign.objectiveProgress;
+      const goal = activeChapter.goal;
+      const totalFood = state.resources.apples + state.resources.bread + state.resources.meat;
+      const wavesCleared =
+        siege.phase === 'victory'
+          ? siege.totalWaves
+          : siege.phase === 'active' && siege.enemiesRemaining === 0
+            ? siege.currentWave
+            : Math.max(0, siege.currentWave - (siege.phase === 'active' ? 1 : 0));
+
+      const chips: string[] = [];
+      if (goal.minWood !== undefined) {
+        chips.push(
+          `<span class="ik-obj-chip ${prog.woodMet ? 'met' : 'pending'}">${prog.woodMet ? '✓' : '⏳'} Wood ${Math.floor(state.resources.wood)}/${goal.minWood}</span>`,
+        );
+      }
+      if (goal.minFood !== undefined) {
+        chips.push(
+          `<span class="ik-obj-chip ${prog.foodMet ? 'met' : 'pending'}">${prog.foodMet ? '✓' : '⏳'} Food ${Math.floor(totalFood)}/${goal.minFood}</span>`,
+        );
+      }
+      if (goal.minPop !== undefined) {
+        chips.push(
+          `<span class="ik-obj-chip ${prog.popMet ? 'met' : 'pending'}">${prog.popMet ? '✓' : '⏳'} Pop ${state.population}/${goal.minPop}</span>`,
+        );
+      }
+      if (goal.minPopularity !== undefined) {
+        chips.push(
+          `<span class="ik-obj-chip ${prog.popularityMet ? 'met' : 'pending'}">${prog.popularityMet ? '✓' : '⏳'} Pop. ${Math.round(state.popularity.score)}/${goal.minPopularity}</span>`,
+        );
+      }
+      if (goal.surviveWaves) {
+        chips.push(
+          `<span class="ik-obj-chip ${prog.wavesMet ? 'met' : 'pending'}">${prog.wavesMet ? '✓' : '⏳'} Waves ${wavesCleared}/${siege.totalWaves}</span>`,
+        );
+      }
+
+      const objSig = `${activeChapter.id}:${chips.join('|')}`;
+      if (objSig !== this.lastObjectiveSig) {
+        this.lastObjectiveSig = objSig;
+        this.objectivePillEl.innerHTML = `<span class="ik-obj-ch">Ch ${activeChapter.id}</span>${chips.join('')}`;
+      }
+      this.objectivePillEl.classList.remove('hidden');
+    } else {
+      this.objectivePillEl.classList.add('hidden');
+    }
+
+    // 8c. Warlord Taunt Corner Popup
+    if (
+      activeChapter &&
+      campaign.villainTauntVisible &&
+      campaign.villainId &&
+      state.gameStatus === 'playing'
+    ) {
+      const tauntKey = `${activeChapter.id}:${campaign.villainTauntText}`;
+      if (tauntKey !== this.tauntDismissedKey && tauntKey !== this.lastTauntKey) {
+        this.lastTauntKey = tauntKey;
+        this.villainTauntPortraitEl.innerHTML = getVillainPortraitHtml(campaign.villainId);
+        this.villainTauntNameEl.textContent = `${activeChapter.villainName} · ${activeChapter.villainTitle}`;
+        this.villainTauntTextEl.textContent = `“${campaign.villainTauntText}”`;
+        this.villainTauntEl.classList.remove('hidden');
+
+        if (this.tauntTimeoutId !== null) {
+          window.clearTimeout(this.tauntTimeoutId);
+        }
+        this.tauntTimeoutId = window.setTimeout(() => {
+          this.tauntTimeoutId = null;
+          this.tauntDismissedKey = tauntKey;
+          this.villainTauntEl.classList.add('hidden');
+        }, 6500);
+      }
+    } else {
+      if (!campaign?.villainTauntVisible) {
+        this.lastTauntKey = '';
+      }
+      this.villainTauntEl.classList.add('hidden');
+    }
+
     // 9. Victory / Defeat Modal Overlay
     if (state.gameStatus === 'victory' || state.gameStatus === 'defeat') {
       const isVictory = state.gameStatus === 'victory';
@@ -1443,11 +1601,18 @@ export class ScribeHud {
       this.endgameCardEl.className = `ik-endgame-card ${isVictory ? 'status-victory' : 'status-defeat'}`;
       this.endgameCrestEl.textContent = isVictory ? '♛' : '☠';
       this.endgameTitleEl.textContent = isVictory
-        ? 'VICTORY — Ironkeep Stands Unbroken!'
+        ? activeChapter
+          ? `VICTORY — Chapter ${activeChapter.id}: ${activeChapter.title}`
+          : 'VICTORY — Ironkeep Stands Unbroken!'
         : 'DEFEAT — Our Lord Has Fallen!';
       this.endgameSubtitleEl.textContent = isVictory
-        ? 'Every siege wave has shattered against your walls, My Lord. The valley is yours!'
+        ? activeChapter
+          ? activeChapter.victoryText
+          : 'Every siege wave has shattered against your walls, My Lord. The valley is yours!'
         : 'The sovereign has fallen in battle and Ironkeep lies in ruins. Rally and rebuild!';
+
+      const hasNextChapter = isVictory && activeChapter !== null && activeChapter.id < 5;
+      this.btnNextChapter.classList.toggle('hidden', !hasNextChapter);
 
       const wavesSurvived = isVictory
         ? siege.totalWaves

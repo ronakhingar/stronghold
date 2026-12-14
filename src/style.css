@@ -2088,3 +2088,592 @@ h4,
   border-color: #d66862;
   color: #ffd7d4;
 }
+
+
+/* ============================================================================
+   Phase 12: Story Campaign Map, Wax-Seal Briefing, Objective Pill & Taunt Popup
+   ============================================================================ */
+.ik-campaign-btn {
+  background: linear-gradient(180deg, #6e2722 0%, #481714 100%);
+  border-color: #d4af37;
+  color: #fce9b2;
+  padding: 4px 6px;
+}
+
+.ik-campaign-btn:hover {
+  background: linear-gradient(180deg, #8b332c 0%, #5e1f1b 100%);
+  border-color: #f6df8c;
+  color: #fff9e8;
+}
+
+.ik-objective-pill {
+  position: fixed;
+  top: 79px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: rgba(24, 19, 13, 0.92);
+  border: 1px solid rgba(188, 149, 75, 0.65);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+  font-size: 10.5px;
+  color: #efe2c4;
+  white-space: nowrap;
+  z-index: 12;
+}
+
+.ik-obj-ch {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  color: #f4d678;
+  padding-right: 4px;
+  border-right: 1px solid rgba(188, 149, 75, 0.4);
+}
+
+.ik-obj-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.ik-obj-chip.met {
+  background: rgba(45, 102, 52, 0.45);
+  border: 1px solid rgba(114, 196, 122, 0.65);
+  color: #c9f5cd;
+}
+
+.ik-obj-chip.pending {
+  background: rgba(54, 42, 24, 0.72);
+  border: 1px solid rgba(168, 136, 78, 0.45);
+  color: #f0dfba;
+}
+
+.ik-villain-taunt {
+  position: fixed;
+  right: 12px;
+  bottom: calc(var(--bottom-bar-height) + 12px);
+  width: 332px;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(44, 18, 16, 0.96) 0%, rgba(24, 11, 10, 0.97) 100%);
+  border: 1.5px solid #d45b52;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 200, 185, 0.2);
+  z-index: 26;
+  cursor: pointer;
+}
+
+.ik-villain-taunt-portrait {
+  width: 54px;
+  height: 54px;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1.5px solid #d4af37;
+  background: #14100d;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.ik-villain-taunt-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ik-villain-taunt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.ik-villain-taunt-name {
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ffae9e;
+}
+
+.ik-villain-taunt-close {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: #d6b6a8;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.ik-villain-taunt-text {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #f4e6d2;
+  font-style: italic;
+}
+
+.ik-endgame-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ik-next-chapter-btn {
+  appearance: none;
+  padding: 9px 22px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #3c7d41 0%, #245228 100%);
+  border: 1px solid #9be3a0;
+  color: #f4fff5;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.ik-next-chapter-btn:hover {
+  background: linear-gradient(180deg, #4b9951 0%, #2d6632 100%);
+}
+
+.ik-campaign-end-btn {
+  appearance: none;
+  padding: 9px 18px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #483827 0%, #2d2217 100%);
+  border: 1px solid #b69454;
+  color: #f3e4c3;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ik-campaign-end-btn:hover {
+  border-color: #f4d678;
+  color: #fff9e8;
+}
+
+/* Campaign Map & Wax-Seal Briefing Modal */
+.ik-campaign-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 8, 6, 0.78);
+  backdrop-filter: blur(4px);
+  padding: 16px;
+}
+
+.ik-campaign-card {
+  width: 860px;
+  max-width: 100%;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 22% 10%, rgba(212, 175, 55, 0.14), transparent 55%),
+    linear-gradient(180deg, #2d2318 0%, #1b150e 100%);
+  border: 2px solid #c9a14a;
+  box-shadow:
+    0 22px 60px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 240, 190, 0.25);
+  color: #efe2c4;
+}
+
+.ik-campaign-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: linear-gradient(180deg, rgba(64, 48, 30, 0.85) 0%, rgba(38, 28, 18, 0.9) 100%);
+  border-bottom: 1px solid rgba(201, 161, 74, 0.48);
+}
+
+.ik-campaign-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ik-campaign-seal {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #c93b32 0%, #7d1914 72%, #520e0b 100%);
+  border: 1.5px solid #e6c368;
+  color: #fce7a2;
+  font-size: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  flex-shrink: 0;
+}
+
+.ik-campaign-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #f6df8c;
+}
+
+.ik-campaign-sub {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #cab997;
+}
+
+.ik-campaign-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ik-camp-skirmish-btn {
+  appearance: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #4b3c2b 0%, #2f2519 100%);
+  border: 1px solid #b69454;
+  color: #f2e4c5;
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ik-camp-skirmish-btn:hover {
+  border-color: #f4d678;
+  color: #fff9e8;
+}
+
+.ik-camp-close-btn {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  background: rgba(24, 18, 12, 0.72);
+  border: 1px solid rgba(182, 148, 84, 0.55);
+  color: #dfd0b4;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.ik-camp-close-btn:hover {
+  border-color: #f4d678;
+  color: #fff;
+}
+
+.ik-campaign-body {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+}
+
+.ik-campaign-trail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ik-trail-node {
+  appearance: none;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 5px;
+  background: rgba(20, 16, 11, 0.78);
+  border: 1px solid rgba(154, 124, 72, 0.45);
+  color: #e9dbc0;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, transform 80ms ease;
+}
+
+.ik-trail-node:hover:not(:disabled) {
+  border-color: #e6c368;
+  background: rgba(45, 35, 23, 0.88);
+}
+
+.ik-trail-node.selected {
+  background: linear-gradient(180deg, rgba(94, 70, 35, 0.88) 0%, rgba(56, 41, 21, 0.92) 100%);
+  border: 1.5px solid #f4d678;
+  box-shadow: 0 0 14px rgba(212, 175, 55, 0.22);
+}
+
+.ik-trail-node.locked {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.ik-trail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.ik-trail-act {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #c9b489;
+  font-weight: 700;
+}
+
+.ik-trail-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
+.ik-trail-badge.won {
+  background: rgba(46, 112, 54, 0.5);
+  border: 1px solid #72c47a;
+  color: #ccf7d0;
+}
+
+.ik-trail-badge.ready {
+  background: rgba(154, 116, 44, 0.42);
+  border: 1px solid #e6c368;
+  color: #fce9b2;
+}
+
+.ik-trail-badge.locked {
+  background: rgba(40, 34, 28, 0.7);
+  border: 1px solid rgba(130, 116, 94, 0.45);
+  color: #a39580;
+}
+
+.ik-trail-title {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8ebd0;
+}
+
+.ik-trail-warlord {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: #c7b595;
+}
+
+.ik-campaign-briefing {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: rgba(18, 14, 10, 0.72);
+  border: 1px solid rgba(176, 142, 82, 0.45);
+}
+
+.ik-brief-hero {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.ik-brief-portrait-frame {
+  width: 92px;
+  height: 92px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid #d4af37;
+  background: #14100c;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.ik-villain-img,
+.ik-villain-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ik-villain-fallback {
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  font-size: 36px;
+  background: #231912;
+  color: #f4d678;
+}
+
+.ik-brief-hero-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.ik-brief-kicker {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #dfc379;
+  font-weight: 700;
+}
+
+.ik-brief-chapter-title {
+  margin: 2px 0 3px;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff2d4;
+}
+
+.ik-brief-warlord-tag {
+  font-size: 11.5px;
+  color: #d6c3a1;
+  margin-bottom: 6px;
+}
+
+.ik-brief-taunt {
+  margin: 0;
+  padding: 6px 9px;
+  border-left: 3px solid #c9463e;
+  background: rgba(94, 24, 20, 0.34);
+  border-radius: 0 4px 4px 0;
+  font-size: 11.5px;
+  font-style: italic;
+  line-height: 1.38;
+  color: #f8dcd6;
+}
+
+.ik-brief-advisors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ik-advisor-card {
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: rgba(34, 27, 19, 0.85);
+  border: 1px solid rgba(156, 127, 75, 0.42);
+}
+
+.ik-advisor-name {
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f4d678;
+  margin-bottom: 3px;
+}
+
+.ik-advisor-text {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.38;
+  color: #dfd0b4;
+}
+
+.ik-brief-objectives {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: 4px;
+  background: rgba(28, 22, 15, 0.85);
+  border: 1px solid rgba(156, 127, 75, 0.35);
+}
+
+.ik-brief-obj-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #cdb68c;
+  font-weight: 700;
+}
+
+.ik-brief-obj-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ik-camp-goal-chip {
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(66, 51, 31, 0.72);
+  border: 1px solid rgba(201, 161, 74, 0.45);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #f7e9c4;
+}
+
+.ik-brief-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.ik-camp-march-btn {
+  flex: 1;
+  appearance: none;
+  padding: 10px 18px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #b88b32 0%, #7d5b1c 100%);
+  border: 1.5px solid #f4d678;
+  color: #fff9e8;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.ik-camp-march-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #d1a03e 0%, #966e22 100%);
+}
+
+.ik-camp-voice-btn {
+  appearance: none;
+  padding: 10px 14px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #433627 0%, #2b2219 100%);
+  border: 1px solid #b69454;
+  color: #f2e4c5;
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ik-camp-voice-btn:hover {
+  border-color: #f4d678;
+  color: #fff9e8;
+}
