@@ -471,6 +471,8 @@ interface UnitNavMasks {
   groundMask: Uint8Array;
   elevMask: Uint8Array;
   stairsMask: Uint8Array;
+  gatehouseMask: Uint8Array;
+  hasStairs: boolean;
 }
 
 function buildUnitNavMasks(state: SimState, isPlayer: boolean): UnitNavMasks {
@@ -479,13 +481,15 @@ function buildUnitNavMasks(state: SimState, isPlayer: boolean): UnitNavMasks {
   const groundMask = new Uint8Array(total);
   const elevMask = new Uint8Array(total);
   const stairsMask = new Uint8Array(total);
+  const gatehouseMask = new Uint8Array(total);
+  let hasStairs = false;
 
   // Start with terrain passability
   for (let i = 0; i < total; i++) {
     groundMask[i] = tiles[i].passable ? 1 : 0;
   }
 
-  // Stamp buildings onto ground, elevated, and stairs masks
+  // Stamp buildings onto ground, elevated, stairs, and gatehouse masks
   for (let i = 0; i < state.buildings.length; i++) {
     const b = state.buildings[i];
     const minX = Math.max(0, b.x);
@@ -509,6 +513,10 @@ function buildUnitNavMasks(state: SimState, isPlayer: boolean): UnitNavMasks {
         b.type === 'square_tower' ||
         b.type === 'great_tower');
     const isStairs = isPlayer && b.type === 'stone_stairs';
+    const isGatehouse = isPlayer && b.type === 'gatehouse';
+    if (isStairs) {
+      hasStairs = true;
+    }
 
     for (let ty = minY; ty <= maxY; ty++) {
       const row = ty * width;
@@ -523,11 +531,14 @@ function buildUnitNavMasks(state: SimState, isPlayer: boolean): UnitNavMasks {
         if (isStairs) {
           stairsMask[idx] = 1;
         }
+        if (isGatehouse) {
+          gatehouseMask[idx] = 1;
+        }
       }
     }
   }
 
-  return { groundMask, elevMask, stairsMask };
+  return { groundMask, elevMask, stairsMask, gatehouseMask, hasStairs };
 }
 
 /**
@@ -558,7 +569,10 @@ export function findUnitPath(
   if (sx === gx && sy === gy) return [];
 
   const isPlayer = unit.faction === 'player';
-  const { groundMask, elevMask, stairsMask } = buildUnitNavMasks(state, isPlayer);
+  const { groundMask, elevMask, stairsMask, gatehouseMask, hasStairs } = buildUnitNavMasks(
+    state,
+    isPlayer,
+  );
 
   const total = width * height;
   const startTileIdx = sy * width + sx;
@@ -675,7 +689,7 @@ export function findUnitPath(
           }
         }
 
-        // 2. Ascend onto elevated wall/gatehouse/tower ONLY from stone_stairs
+        // 2. Ascend onto elevated wall/gatehouse/tower from stone_stairs
         if (isPlayer && stairsMask[cTile] === 1 && elevMask[nTile] === 1) {
           const canAscend =
             !isDiag || elevMask[orthoA] === 1 || elevMask[orthoB] === 1;
@@ -683,6 +697,33 @@ export function findUnitPath(
             const nState = total + nTile;
             if (!closed[nState]) {
               const tentativeG = currentG + baseCost + 0.1;
+              if (tentativeG < gScore[nState] - 1e-9) {
+                cameFrom[nState] = cState;
+                gScore[nState] = tentativeG;
+                const h = octileHeuristic(nx, ny, gx, gy);
+                open.push({ idx: nState, f: tentativeG + h, h });
+              }
+            }
+          }
+        }
+
+        // 3. Ascend onto Gatehouse battlements directly via internal turret stairs
+        if (
+          isPlayer &&
+          gatehouseMask[nTile] === 1 &&
+          elevMask[nTile] === 1 &&
+          stairsMask[cTile] === 0
+        ) {
+          const canAscend =
+            !isDiag ||
+            (groundMask[orthoA] === 1 && groundMask[orthoB] === 1) ||
+            elevMask[orthoA] === 1 ||
+            elevMask[orthoB] === 1;
+          if (canAscend) {
+            const nState = total + nTile;
+            if (!closed[nState]) {
+              const stairCost = cTile === startTileIdx || !hasStairs ? 0.35 : 10.0;
+              const tentativeG = currentG + baseCost + stairCost;
               if (tentativeG < gScore[nState] - 1e-9) {
                 cameFrom[nState] = cState;
                 gScore[nState] = tentativeG;
@@ -712,7 +753,7 @@ export function findUnitPath(
           }
         }
 
-        // 2. Descend off walls ONLY onto stone_stairs
+        // 2. Descend off walls onto stone_stairs
         if (stairsMask[nTile] === 1) {
           const canDescend =
             !isDiag || elevMask[orthoA] === 1 || elevMask[orthoB] === 1;
@@ -720,6 +761,34 @@ export function findUnitPath(
             const nState = nTile;
             if (!closed[nState]) {
               const tentativeG = currentG + baseCost + 0.1;
+              if (tentativeG < gScore[nState] - 1e-9) {
+                cameFrom[nState] = cState;
+                gScore[nState] = tentativeG;
+                const h = octileHeuristic(nx, ny, gx, gy);
+                open.push({ idx: nState, f: tentativeG + h, h });
+              }
+            }
+          }
+        }
+
+        // 3. Descend from Gatehouse battlements directly onto adjacent ground via internal turret stairs
+        //    (only when unit started on battlements, so ground units don't hop over closed gatehouses)
+        if (
+          startOnWall === 1 &&
+          gatehouseMask[cTile] === 1 &&
+          groundMask[nTile] === 1 &&
+          stairsMask[nTile] === 0
+        ) {
+          const canDescend =
+            !isDiag ||
+            (groundMask[orthoA] === 1 && groundMask[orthoB] === 1) ||
+            elevMask[orthoA] === 1 ||
+            elevMask[orthoB] === 1;
+          if (canDescend) {
+            const nState = nTile;
+            if (!closed[nState]) {
+              const stairCost = nTile === goalTileIdx || !hasStairs ? 0.35 : 10.0;
+              const tentativeG = currentG + baseCost + stairCost;
               if (tentativeG < gScore[nState] - 1e-9) {
                 cameFrom[nState] = cState;
                 gScore[nState] = tentativeG;

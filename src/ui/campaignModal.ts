@@ -12,6 +12,7 @@ export interface CampaignProgress {
 export interface CampaignModalCallbacks {
   onStartChapter: (chapterId: number) => void;
   onStartSkirmish: () => void;
+  onStartSiegeDefense?: () => void;
   onPlayBriefing?: (chapterId: number) => void;
 }
 
@@ -233,6 +234,7 @@ export class CampaignModal {
             </div>
           </div>
           <div class="ik-campaign-header-actions">
+            <button class="ik-camp-siege-btn" type="button" data-campaign-action="siege-defense">🏰 Castle Siege</button>
             <button class="ik-camp-skirmish-btn" type="button" data-campaign-action="skirmish">Free Play (Skirmish)</button>
             <button class="ik-camp-close-btn" type="button" data-campaign-action="close" aria-label="Close Campaign Map">✕</button>
           </div>
@@ -274,6 +276,10 @@ export class CampaignModal {
       }
       if (action === 'skirmish') {
         this.callbacks.onStartSkirmish();
+        return;
+      }
+      if (action === 'siege-defense') {
+        this.callbacks.onStartSiegeDefense?.();
         return;
       }
       if (action === 'start-chapter') {

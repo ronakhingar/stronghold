@@ -107,6 +107,7 @@ declare global {
       getContextPopoverState: () => { open: boolean; target: ContextTarget };
       startCampaignChapter: (chapterId: number) => boolean;
       startSkirmish: (seed?: number) => void;
+      startSiegeDefense: (seed?: number) => void;
       openCampaignModal: (chapterId?: number) => void;
       closeCampaignModal: () => void;
       isCampaignModalOpen: () => boolean;
@@ -158,8 +159,11 @@ function isResourceFailureReason(reason?: string): boolean {
     lower.includes('wood') ||
     lower.includes('stone') ||
     lower.includes('bow') ||
+    lower.includes('crossbow') ||
     lower.includes('spear') ||
+    lower.includes('pike') ||
     lower.includes('sword') ||
+    lower.includes('mace') ||
     lower.includes('peasant')
   );
 }
@@ -461,7 +465,7 @@ function boot(): void {
     if (units.length === 0) return;
     if (units.some((u) => u.type === 'lord')) {
       audio.playVoice('lord_select');
-    } else if (units.some((u) => u.type === 'archer')) {
+    } else if (units.some((u) => u.type === 'archer' || u.type === 'crossbowman')) {
       audio.playVoice('archer_ready');
     } else {
       audio.playVoice('infantry_ready');
@@ -470,7 +474,7 @@ function boot(): void {
 
   const playUnitOrderVoice = (units: readonly Unit[], order: 'move' | 'attack'): void => {
     if (units.length === 0) return;
-    const hasArcher = units.some((u) => u.type === 'archer');
+    const hasArcher = units.some((u) => u.type === 'archer' || u.type === 'crossbowman');
     if (order === 'attack') {
       audio.playVoice(hasArcher ? 'archer_attack' : 'infantry_attack');
     } else {
@@ -781,6 +785,13 @@ function boot(): void {
     hud.showToast('Skirmish mode started at Ironkeep!', 'info');
   };
 
+  const handleStartSiegeDefense = (seed?: number): void => {
+    engine.startSiegeDefense(seed);
+    resetUiAfterModeStart();
+    campaignModal.close();
+    hud.showToast('Castle Siege Defense — Man the walls!', 'info');
+  };
+
   const handleToggleMute = (): boolean => {
     const muted = audio.toggleMute();
     hud.syncMuteButton(muted);
@@ -854,6 +865,9 @@ function boot(): void {
     onOpenCampaign: () => {
       const curId = engine.getState().campaign.chapterId;
       campaignModal.open(curId ?? undefined);
+    },
+    onStartSiegeDefense: () => {
+      handleStartSiegeDefense();
     },
     onNextChapter: () => {
       const curId = engine.getState().campaign.chapterId;
@@ -1416,6 +1430,9 @@ function boot(): void {
     onStartSkirmish: () => {
       handleStartSkirmish();
     },
+    onStartSiegeDefense: () => {
+      handleStartSiegeDefense();
+    },
     onPlayBriefing: (chapterId) => {
       audio.unlock(true);
       audio.playVoice(`brief_ch${chapterId}` as VoiceClipKey, 'high');
@@ -1506,6 +1523,7 @@ function boot(): void {
     }),
     startCampaignChapter: handleStartCampaignChapter,
     startSkirmish: handleStartSkirmish,
+    startSiegeDefense: handleStartSiegeDefense,
     openCampaignModal: (chapterId?: number) => campaignModal.open(chapterId),
     closeCampaignModal: () => campaignModal.close(),
     isCampaignModalOpen: () => campaignModal.isOpen(),

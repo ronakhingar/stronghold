@@ -3,6 +3,7 @@ import { mulberry32 } from '../sim/map';
 import type {
   Building,
   CameraRotation,
+  CastleAnimal,
   Direction8,
   MapData,
   Peasant,
@@ -481,6 +482,22 @@ export function getRotatedUnitDepthKey(
   }
   const rot = rotateGrid(unit.x, unit.y, rotation, mapWidth, mapHeight);
   return (rot.gx + rot.gy) * 100 + 28 + effectiveHeight * 120;
+}
+
+/**
+ * Unified back-to-front painter's depth key for castle pets & valley wildlife in rotated camera space.
+ */
+export function getAnimalDepthKey(
+  animal: Readonly<CastleAnimal>,
+  rotation: CameraRotation,
+  width: number,
+  height: number,
+): number {
+  if (rotation === 0) {
+    return (animal.x + animal.y) * 100 + 24;
+  }
+  const rot = rotateGrid(animal.x, animal.y, rotation, width, height);
+  return (rot.gx + rot.gy) * 100 + 24;
 }
 
 /**

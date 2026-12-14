@@ -165,10 +165,19 @@ h4,
   line-height: 1.1;
 }
 
+@media (max-width: 1380px) {
+  .ik-subtitle {
+    display: none;
+  }
+  .ik-res-dot {
+    display: none;
+  }
+}
+
 .ik-controls {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .ik-btn {
@@ -177,9 +186,9 @@ h4,
   border: 1px solid var(--border-bronze);
   color: var(--text-parchment);
   font-family: var(--font-sans);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 600;
-  padding: 4px 6px;
+  padding: 4px 5px;
   border-radius: 3px;
   cursor: pointer;
   transition: background 110ms ease, border-color 110ms ease, color 110ms ease;
@@ -1270,35 +1279,35 @@ h4,
 }
 
 .ik-build-tray.compact {
-  gap: 5px;
-  padding: 4px 0 3px;
-  min-height: 54px;
+  gap: 4px;
+  padding: 2px 0;
+  min-height: 44px;
 }
 
 .ik-build-tray.compact .ik-build-card {
-  min-width: 96px;
-  padding: 4px 7px;
-  gap: 1px;
+  min-width: 92px;
+  padding: 2px 6px;
+  gap: 0px;
 }
 
 .ik-build-tray.compact .ik-build-name {
-  font-size: 11px;
+  font-size: 10.5px;
 }
 
 .ik-build-tray.compact .ik-build-card-meta {
-  font-size: 9px;
+  font-size: 8.5px;
 }
 
 .ik-build-tray.compact .ik-build-cost {
-  font-size: 9.5px;
+  font-size: 9px;
 }
 
 .ik-recruit-strip {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 6px;
-  margin-bottom: 3px;
+  gap: 5px;
+  padding: 2px 5px;
+  margin-bottom: 2px;
   border-radius: 3px;
   background: rgba(16, 13, 10, 0.72);
   border: 1px solid rgba(119, 94, 60, 0.62);
@@ -1332,27 +1341,27 @@ h4,
 }
 
 .ik-recruit-btns {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px 4px;
   flex: 1;
   min-width: 0;
 }
 
 .ik-recruit-btn {
   appearance: none;
-  flex: 1 1 0;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  padding: 3px 6px;
+  gap: 3px;
+  padding: 2px 5px;
   border-radius: 3px;
   background: linear-gradient(180deg, #3c4f66 0%, #273647 100%);
   border: 1px solid #6b8eb3;
   color: #eef6ff;
   font-family: var(--font-sans);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -1370,13 +1379,17 @@ h4,
 
 .ik-recruit-name {
   font-family: var(--font-serif);
-  font-size: 10.5px;
+  font-size: 9.2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.ik-recruit-cost {
-  font-size: 9.5px;
+.ik-recruit-cost,
+.ik-recruit-wpn {
+  font-size: 8.5px;
   color: #f3d76b;
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 
 .ik-skirmish-btn {
@@ -2097,13 +2110,28 @@ h4,
   background: linear-gradient(180deg, #6e2722 0%, #481714 100%);
   border-color: #d4af37;
   color: #fce9b2;
-  padding: 4px 6px;
+  padding: 4px 5px;
+  font-size: 9.5px;
 }
 
 .ik-campaign-btn:hover {
   background: linear-gradient(180deg, #8b332c 0%, #5e1f1b 100%);
   border-color: #f6df8c;
   color: #fff9e8;
+}
+
+.ik-siege-btn {
+  background: linear-gradient(180deg, #3b536e 0%, #233345 100%);
+  border-color: #88aed4;
+  color: #eaf4ff;
+  padding: 4px 5px;
+  font-size: 9.5px;
+}
+
+.ik-siege-btn:hover {
+  background: linear-gradient(180deg, #4c6b8e 0%, #2e4359 100%);
+  border-color: #b4d4f5;
+  color: #ffffff;
 }
 
 .ik-objective-pill {
@@ -2350,6 +2378,24 @@ h4,
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.ik-camp-siege-btn {
+  appearance: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #3c5978 0%, #24374d 100%);
+  border: 1px solid #8eb8e0;
+  color: #eef6ff;
+  font-family: var(--font-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ik-camp-siege-btn:hover {
+  border-color: #c2e0ff;
+  color: #ffffff;
 }
 
 .ik-camp-skirmish-btn {

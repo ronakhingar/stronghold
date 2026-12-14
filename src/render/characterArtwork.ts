@@ -6,10 +6,14 @@ import peasantWoodcutterUrl from '../assets/peasant-woodcutter.png';
 import unitArcherUrl from '../assets/unit-archer.png';
 import unitBatteringRamUrl from '../assets/unit-battering-ram.png';
 import unitCatapultUrl from '../assets/unit-catapult.png';
+import unitCrossbowmanUrl from '../assets/unit-crossbowman.png';
 import unitEnemyArcherUrl from '../assets/unit-enemy-archer.png';
+import unitEnemyCrossbowmanUrl from '../assets/unit-enemy-crossbowman.png';
+import unitEnemyPikemanUrl from '../assets/unit-enemy-pikeman.png';
 import unitEnemySpearmanUrl from '../assets/unit-enemy-spearman.png';
 import unitEnemySwordsmanUrl from '../assets/unit-enemy-swordsman.png';
 import unitLordUrl from '../assets/unit-lord.png';
+import unitPikemanUrl from '../assets/unit-pikeman.png';
 import unitSpearmanUrl from '../assets/unit-spearman.png';
 import unitSwordsmanUrl from '../assets/unit-swordsman.png';
 import type { PeasantRole, UnitFaction, UnitType } from '../sim/types';
@@ -25,12 +29,17 @@ export type PeasantArtKey =
 export type UnitArtKey =
   | 'unit-lord'
   | 'unit-archer'
+  | 'unit-crossbowman'
   | 'unit-spearman'
+  | 'unit-pikeman'
+  | 'unit-maceman'
   | 'unit-swordsman'
   | 'unit-battering-ram'
   | 'unit-catapult'
   | 'unit-enemy-archer'
+  | 'unit-enemy-crossbowman'
   | 'unit-enemy-spearman'
+  | 'unit-enemy-pikeman'
   | 'unit-enemy-swordsman';
 
 export type CharacterArtKey = PeasantArtKey | UnitArtKey;
@@ -73,7 +82,10 @@ const PEASANT_SPRITE_HEIGHTS: Record<PeasantRole, number> = {
 const UNIT_SPRITE_HEIGHTS: Record<UnitType, number> = {
   lord: 41,
   archer: 35,
+  crossbowman: 35,
   spearman: 36,
+  pikeman: 39,
+  maceman: 36,
   swordsman: 36,
   battering_ram: 58,
   catapult: 58,
@@ -87,12 +99,17 @@ const ARTWORK_URLS: Record<CharacterArtKey, string> = {
   'peasant-mason': peasantMasonUrl,
   'unit-lord': unitLordUrl,
   'unit-archer': unitArcherUrl,
+  'unit-crossbowman': unitCrossbowmanUrl,
   'unit-spearman': unitSpearmanUrl,
+  'unit-pikeman': unitPikemanUrl,
+  'unit-maceman': unitSwordsmanUrl,
   'unit-swordsman': unitSwordsmanUrl,
   'unit-battering-ram': unitBatteringRamUrl,
   'unit-catapult': unitCatapultUrl,
   'unit-enemy-archer': unitEnemyArcherUrl,
+  'unit-enemy-crossbowman': unitEnemyCrossbowmanUrl,
   'unit-enemy-spearman': unitEnemySpearmanUrl,
+  'unit-enemy-pikeman': unitEnemyPikemanUrl,
   'unit-enemy-swordsman': unitEnemySwordsmanUrl,
 };
 
@@ -110,8 +127,14 @@ export function getUnitArtKey(type: UnitType, faction: UnitFaction): UnitArtKey 
       return 'unit-lord';
     case 'archer':
       return faction === 'enemy' ? 'unit-enemy-archer' : 'unit-archer';
+    case 'crossbowman':
+      return faction === 'enemy' ? 'unit-enemy-crossbowman' : 'unit-crossbowman';
     case 'spearman':
       return faction === 'enemy' ? 'unit-enemy-spearman' : 'unit-spearman';
+    case 'pikeman':
+      return faction === 'enemy' ? 'unit-enemy-pikeman' : 'unit-pikeman';
+    case 'maceman':
+      return faction === 'enemy' ? 'unit-enemy-swordsman' : 'unit-maceman';
     case 'swordsman':
       return faction === 'enemy' ? 'unit-enemy-swordsman' : 'unit-swordsman';
     case 'battering_ram':
@@ -203,7 +226,7 @@ export function computeSpriteMotion(
       };
     }
 
-    if (unitType === 'archer') {
+    if (unitType === 'archer' || unitType === 'crossbowman') {
       // Smooth bow-draw pull-back lean with crisp release recovery
       const draw = Math.sin(p * Math.PI);
       return {

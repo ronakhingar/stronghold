@@ -58,6 +58,9 @@ const RESOURCE_LABELS: Record<ResourceType, string> = {
   bows: 'Bows',
   spears: 'Spears',
   swords: 'Swords',
+  crossbows: 'Crossbows',
+  pikes: 'Pikes',
+  maces: 'Maces',
 };
 
 /**
@@ -138,7 +141,14 @@ function findStorageBuilding(state: SimState, resource: ResourceType): Building 
   let storageType: BuildingType = 'stockpile';
   if (resource === 'apples' || resource === 'bread' || resource === 'meat') {
     storageType = 'granary';
-  } else if (resource === 'bows' || resource === 'spears' || resource === 'swords') {
+  } else if (
+    resource === 'bows' ||
+    resource === 'spears' ||
+    resource === 'swords' ||
+    resource === 'crossbows' ||
+    resource === 'pikes' ||
+    resource === 'maces'
+  ) {
     storageType = 'armoury';
   }
 
@@ -882,6 +892,7 @@ function updateWeaponWorkshopWorker(
   outputResource: 'bows' | 'spears' | 'swords',
   processTime: number,
   workEffectKind: 'woodchips' | 'forge_spark',
+  secondaryOutputResource?: 'crossbows' | 'pikes' | 'maces',
 ): void {
   const center = getBuildingCenter(building);
 
@@ -994,6 +1005,17 @@ function updateWeaponWorkshopWorker(
     }
 
     depositCarriedResource(state, peasant);
+    if (secondaryOutputResource) {
+      state.resources[secondaryOutputResource] += 1;
+      emitEffect(
+        state,
+        'resource_popup',
+        peasant.x,
+        peasant.y - 0.35,
+        1.4,
+        `+1 ${RESOURCE_LABELS[secondaryOutputResource]}`,
+      );
+    }
 
     if (state.resources[inputResource] >= 1) {
       const stockpile = findStorageBuilding(state, inputResource);
@@ -1090,6 +1112,85 @@ export function ageVisualEffects(state: SimState, dt: number): void {
 }
 
 /**
+ * Gently animates and wanders Castle Hounds, grazing Sheep, and Valley Deer across walkable tiles,
+ * pausing to sniff/graze/wag and staying out of water or solid buildings.
+ */
+export function tickAnimals(state: SimState, dt: number): void {
+  if (!Number.isFinite(dt) || dt <= 0 || !state.animals || state.animals.length === 0) {
+    return;
+  }
+
+  for (let i = 0; i < state.animals.length; i++) {
+    const animal = state.animals[i];
+    animal.animTimer += dt;
+
+    if (animal.pauseTimer > 0) {
+      animal.pauseTimer -= dt;
+      if (animal.pauseTimer <= 0) {
+        const seed = (state.tick + 17) * 1103515245 + animal.id * 12345;
+        const ox = ((Math.abs(seed) % 7) - 3);
+        const oy = ((Math.abs(seed >> 4) % 7) - 3);
+        const cx = Math.round(animal.x) + ox;
+        const cy = Math.round(animal.y) + oy;
+        if (
+          (ox !== 0 || oy !== 0) &&
+          isTileWalkable(state, cx, cy)
+        ) {
+          animal.targetX = cx;
+          animal.targetY = cy;
+        } else {
+          const fallback = findNearestWalkableTile(
+            state,
+            Math.round(animal.x) + (ox === 0 ? 1 : Math.sign(ox)),
+            Math.round(animal.y) + (oy === 0 ? 1 : Math.sign(oy)),
+            3,
+          );
+          if (fallback && isTileWalkable(state, fallback.x, fallback.y)) {
+            animal.targetX = fallback.x;
+            animal.targetY = fallback.y;
+          } else {
+            animal.pauseTimer = 1.2;
+          }
+        }
+      }
+      continue;
+    }
+
+    const dx = animal.targetX - animal.x;
+    const dy = animal.targetY - animal.y;
+    const dist = Math.hypot(dx, dy);
+
+    const speed = animal.kind === 'deer' ? 2.1 : animal.kind === 'hound' ? 1.8 : 1.0;
+    const step = speed * dt;
+
+    if (dist <= 1e-4 || dist <= step) {
+      const tx = Math.round(animal.targetX);
+      const ty = Math.round(animal.targetY);
+      if (isTileWalkable(state, tx, ty)) {
+        animal.x = animal.targetX;
+        animal.y = animal.targetY;
+      }
+      const pauseSeed = Math.abs((state.tick * 31 + animal.id * 97) % 20);
+      animal.pauseTimer = 1.4 + pauseSeed * 0.1;
+      continue;
+    }
+
+    const nx = animal.x + (dx / dist) * step;
+    const ny = animal.y + (dy / dist) * step;
+    if (!isTileWalkable(state, Math.round(nx), Math.round(ny))) {
+      animal.targetX = animal.x;
+      animal.targetY = animal.y;
+      animal.pauseTimer = 1.1;
+      continue;
+    }
+
+    animal.direction = deltaToDirection8(dx, dy);
+    animal.x = nx;
+    animal.y = ny;
+  }
+}
+
+/**
  * Advances the physical medieval economy by one fixed simulation step `dt`.
  */
 export function tickEconomy(state: SimState, dt: number): void {
@@ -1099,6 +1200,9 @@ export function tickEconomy(state: SimState, dt: number): void {
 
   // 1. Age and prune visual effects
   ageVisualEffects(state, dt);
+
+  // 1b. Update wandering castle pets & valley wildlife
+  tickAnimals(state, dt);
 
   // 2. Keep population count synced (immigration/emigration is governed by tickPopularity)
   state.population = state.peasants.length;
@@ -1220,6 +1324,7 @@ export function tickEconomy(state: SimState, dt: number): void {
           'bows',
           FLETCHER_CRAFT_TIME,
           'woodchips',
+          'crossbows',
         );
         break;
       case 'poleturner':
@@ -1232,6 +1337,7 @@ export function tickEconomy(state: SimState, dt: number): void {
           'spears',
           POLETURNER_CRAFT_TIME,
           'woodchips',
+          'pikes',
         );
         break;
       case 'blacksmith':
@@ -1244,6 +1350,7 @@ export function tickEconomy(state: SimState, dt: number): void {
           'swords',
           BLACKSMITH_FORGE_TIME,
           'forge_spark',
+          'maces',
         );
         break;
     }

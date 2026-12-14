@@ -39,7 +39,8 @@ import {
 } from './combat';
 import { ageVisualEffects, tickEconomy } from './economy';
 import { generateValleyMap } from './map';
-import { refreshPopularityMetrics, tickPopularity } from './popularity';
+import { isTileWalkable } from './pathfinding';
+import { pushScribeAlert, refreshPopularityMetrics, tickPopularity } from './popularity';
 import type {
   AudioEvent,
   Building,
@@ -292,6 +293,160 @@ export class GameEngine {
   public startSkirmish(seed = 1066): void {
     const freshMap = generateValleyMap(48, 48, seed);
     this.state = initializeCastleCore(freshMap);
+    this.state.speed = 1;
+    this.lastActiveSpeed = 1;
+    this.accumulator = 0;
+  }
+
+  /**
+   * Starts "Castle Siege Warfare" mode: a full pre-built fortified stone castle
+   * with towers, gatehouses, battlements, garrisoned archers/crossbowmen,
+   * courtyard infantry, and a 25-second prep countdown before Wave 1.
+   */
+  public startSiegeDefense(seed = 1066): void {
+    const freshMap = generateValleyMap(48, 48, seed);
+    this.state = initializeCastleCore(freshMap);
+
+    // Grant temporary construction budget so pre-built castle placement never fails
+    this.state.resources = {
+      ...this.state.resources,
+      wood: 5000,
+      stone: 5000,
+      gold: 5000,
+    };
+
+    const kx = freshMap.keepSite.x;
+    const ky = freshMap.keepSite.y;
+
+    const tryPlace = (
+      type: BuildingType,
+      x: number,
+      y: number,
+      orientation?: BuildingOrientation,
+    ): Building | undefined => {
+      if (canPlaceBuildingOnState(this.state, type, x, y).valid) {
+        const res = placeBuildingOnState(this.state, type, x, y, orientation);
+        return res.building;
+      }
+      for (let r = 1; r <= 4; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (canPlaceBuildingOnState(this.state, type, x + dx, y + dy).valid) {
+              const res = placeBuildingOnState(this.state, type, x + dx, y + dy, orientation);
+              return res.building;
+            }
+          }
+        }
+      }
+      return undefined;
+    };
+
+    // Inner courtyard support structures
+    tryPlace('armoury', kx + 3, ky - 5);
+    tryPlace('barracks', kx - 6, ky - 5);
+    tryPlace('hovel', kx - 4, ky - 2);
+    tryPlace('hovel', kx + 3, ky + 3);
+
+    // Fortified stone perimeter: Great Tower, Corner Square Towers, Gatehouses, Stairs & Curtain Walls
+    const greatTower = tryPlace('great_tower', kx - 8, ky - 8);
+    const swTower = tryPlace('square_tower', kx - 8, ky + 5);
+    const seTower = tryPlace('square_tower', kx + 6, ky + 5);
+    const southGate = tryPlace('gatehouse', kx - 1, ky + 5, 'ew');
+    const eastGate = tryPlace('gatehouse', kx + 6, ky - 1, 'ns');
+    tryPlace('stone_stairs', kx - 2, ky + 5, 'ew');
+    tryPlace('stone_stairs', kx + 5, ky + 1, 'ns');
+
+    placeWallLineOnState(this.state, kx - 6, ky + 6, kx - 2, ky + 6);
+    placeWallLineOnState(this.state, kx + 1, ky + 6, kx + 5, ky + 6);
+    placeWallLineOnState(this.state, kx + 7, ky + 1, kx + 7, ky + 4);
+    placeWallLineOnState(this.state, kx + 7, ky - 6, kx + 7, ky - 2);
+    placeWallLineOnState(this.state, kx - 5, ky - 7, kx + 7, ky - 7);
+    placeWallLineOnState(this.state, kx - 8, ky - 5, kx - 8, ky + 4);
+
+    // Apply generous Siege Defense treasury after castle construction
+    this.state.resources = {
+      ...this.state.resources,
+      wood: 260,
+      stone: 240,
+      gold: 450,
+      apples: 40,
+      bread: 30,
+      meat: 20,
+      bows: 10,
+      crossbows: 8,
+      spears: 8,
+      pikes: 6,
+      swords: 6,
+      maces: 6,
+    };
+
+    // Station 4 Archers & 3 Crossbowmen atop elevated towers and gatehouses
+    const elevatedPosts: Array<{ building: Building | undefined; dx: number; dy: number; type: 'archer' | 'crossbowman' }> = [
+      { building: greatTower, dx: 0, dy: 0, type: 'crossbowman' },
+      { building: greatTower, dx: 2, dy: 0, type: 'archer' },
+      { building: greatTower, dx: 1, dy: 2, type: 'archer' },
+      { building: swTower, dx: 0, dy: 0, type: 'crossbowman' },
+      { building: swTower, dx: 1, dy: 1, type: 'archer' },
+      { building: seTower, dx: 0, dy: 1, type: 'crossbowman' },
+      { building: southGate ?? eastGate, dx: 0, dy: 0, type: 'archer' },
+    ];
+
+    for (const post of elevatedPosts) {
+      const b = post.building;
+      if (!b) continue;
+      const sx = b.x + Math.min(post.dx, b.width - 1);
+      const sy = b.y + Math.min(post.dy, b.height - 1);
+      const unit = spawnUnit(this.state, post.type, 'player', sx, sy);
+      const height = b.wallHeight ?? (b.type === 'great_tower' ? 3 : b.type === 'square_tower' ? 2 : 1);
+      unit.wallHeight = Math.max(unit.wallHeight, height);
+      unit.preferElevated = true;
+    }
+
+    // Station 2 Pikemen, 2 Macemen & 2 Swordsmen in the inner courtyard
+    const courtyardQueue: Array<'pikeman' | 'maceman' | 'swordsman'> = [
+      'pikeman',
+      'pikeman',
+      'maceman',
+      'maceman',
+      'swordsman',
+      'swordsman',
+    ];
+    const courtyardCandidates: ReadonlyArray<readonly [number, number]> = [
+      [kx - 1, ky + 3],
+      [kx + 1, ky + 3],
+      [kx - 2, ky + 4],
+      [kx + 2, ky + 4],
+      [kx, ky + 4],
+      [kx + 2, ky + 2],
+      [kx - 2, ky + 2],
+      [kx + 4, ky + 2],
+    ];
+    let candidateIdx = 0;
+    for (const uType of courtyardQueue) {
+      let sx = kx;
+      let sy = ky + 3;
+      while (candidateIdx < courtyardCandidates.length) {
+        const [cx, cy] = courtyardCandidates[candidateIdx++];
+        if (isTileWalkable(this.state, cx, cy)) {
+          sx = cx;
+          sy = cy;
+          break;
+        }
+      }
+      spawnUnit(this.state, uType, 'player', sx, sy);
+    }
+
+    // Configure 25-second prep countdown and alert the player
+    this.state.siege.countdownSeconds = 25;
+    pushScribeAlert(
+      this.state,
+      'info',
+      'Castle Siege Defense! Man the walls and repel all 5 siege waves!',
+    );
+    refreshPopularityMetrics(this.state);
+
+    this.state.tick = 0;
+    this.state.timeSeconds = 0;
     this.state.speed = 1;
     this.lastActiveSpeed = 1;
     this.accumulator = 0;

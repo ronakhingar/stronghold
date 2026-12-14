@@ -49,6 +49,7 @@ export interface ScribeHudCallbacks {
   onSendWaveNow: () => void;
   onRestartGame: () => void;
   onOpenCampaign?: () => void;
+  onStartSiegeDefense?: () => void;
   onNextChapter?: () => void;
   onToggleMute: () => boolean;
   onToggleMusic: () => void;
@@ -58,7 +59,10 @@ export interface ScribeHudCallbacks {
 export const UNIT_LABELS: Record<UnitType, string> = {
   lord: 'The Lord',
   archer: 'Archer',
+  crossbowman: 'Crossbowman',
   spearman: 'Spearman',
+  pikeman: 'Pikeman',
+  maceman: 'Maceman',
   swordsman: 'Swordsman',
   battering_ram: 'Battering Ram',
   catapult: 'Catapult',
@@ -140,10 +144,21 @@ const RECRUITABLE_UNITS: ReadonlyArray<{
   type: RecruitableUnitType;
   label: string;
   weaponLabel: string;
+  weaponKey: 'bows' | 'crossbows' | 'spears' | 'pikes' | 'swords' | 'maces';
+  weaponPlural: string;
 }> = [
-  { type: 'archer', label: 'Archer', weaponLabel: 'Bow' },
-  { type: 'spearman', label: 'Spearman', weaponLabel: 'Spear' },
-  { type: 'swordsman', label: 'Swordsman', weaponLabel: 'Sword' },
+  { type: 'archer', label: 'Archer', weaponLabel: 'Bow', weaponKey: 'bows', weaponPlural: 'Bows' },
+  {
+    type: 'crossbowman',
+    label: 'Crossbowman',
+    weaponLabel: 'Xbow',
+    weaponKey: 'crossbows',
+    weaponPlural: 'Xbows',
+  },
+  { type: 'spearman', label: 'Spearman', weaponLabel: 'Spear', weaponKey: 'spears', weaponPlural: 'Spears' },
+  { type: 'pikeman', label: 'Pikeman', weaponLabel: 'Pike', weaponKey: 'pikes', weaponPlural: 'Pikes' },
+  { type: 'swordsman', label: 'Swordsman', weaponLabel: 'Sword', weaponKey: 'swords', weaponPlural: 'Swords' },
+  { type: 'maceman', label: 'Maceman', weaponLabel: 'Mace', weaponKey: 'maces', weaponPlural: 'Maces' },
 ];
 
 const RATION_BUTTONS: ReadonlyArray<{ level: RationLevel; short: string }> = [
@@ -272,7 +287,10 @@ function formatSquadSummary(units: readonly Unit[]): { title: string; breakdown:
   const counts: Record<Unit['type'], number> = {
     lord: 0,
     archer: 0,
+    crossbowman: 0,
     spearman: 0,
+    pikeman: 0,
+    maceman: 0,
     swordsman: 0,
     battering_ram: 0,
     catapult: 0,
@@ -286,7 +304,12 @@ function formatSquadSummary(units: readonly Unit[]): { title: string; breakdown:
   const parts: string[] = [];
   if (counts.lord > 0) parts.push(UNIT_LABELS.lord);
   if (counts.archer > 0) parts.push(`${counts.archer} Archer${counts.archer === 1 ? '' : 's'}`);
+  if (counts.crossbowman > 0) {
+    parts.push(`${counts.crossbowman} Crossbowm${counts.crossbowman === 1 ? 'an' : 'en'}`);
+  }
   if (counts.spearman > 0) parts.push(`${counts.spearman} Spearm${counts.spearman === 1 ? 'an' : 'en'}`);
+  if (counts.pikeman > 0) parts.push(`${counts.pikeman} Pikem${counts.pikeman === 1 ? 'an' : 'en'}`);
+  if (counts.maceman > 0) parts.push(`${counts.maceman} Macem${counts.maceman === 1 ? 'an' : 'en'}`);
   if (counts.swordsman > 0) parts.push(`${counts.swordsman} Swordsm${counts.swordsman === 1 ? 'an' : 'en'}`);
   if (counts.battering_ram > 0) {
     parts.push(`${counts.battering_ram} ${UNIT_LABELS.battering_ram}${counts.battering_ram === 1 ? '' : 's'}`);
@@ -495,6 +518,7 @@ export class ScribeHud {
   private readonly btn2x: HTMLButtonElement;
   private readonly btnKeep: HTMLButtonElement;
   private readonly btnCampaign: HTMLButtonElement;
+  private readonly btnSiege: HTMLButtonElement;
   private readonly btnZoomOut: HTMLButtonElement;
   private readonly btnZoomIn: HTMLButtonElement;
   private readonly btnEdgeScroll: HTMLButtonElement;
@@ -573,6 +597,7 @@ export class ScribeHud {
   private readonly recruitStripEl: HTMLDivElement;
   private readonly recruitIdleEl: HTMLSpanElement;
   private readonly recruitButtons: HTMLButtonElement[];
+  private readonly recruitWeaponEls: Map<string, HTMLSpanElement>;
   private readonly skirmishBtn: HTMLButtonElement;
   private readonly rotateBtn: HTMLButtonElement;
   private readonly rotateOrientEl: HTMLSpanElement;
@@ -624,8 +649,8 @@ export class ScribeHud {
           data-recruit-unit="${u.type}"
           title="Recruit ${def.name}: ${def.goldCost} Gold + 1 ${u.weaponLabel} + 1 Idle Peasant — ${def.description}"
         >
-          <span class="ik-recruit-name">${u.label}</span>
-          <span class="ik-recruit-cost">${def.goldCost}g+${u.weaponLabel}</span>
+          <span class="ik-recruit-name">${u.label} (${def.goldCost}g+${u.weaponLabel})</span>
+          <span class="ik-recruit-wpn" data-recruit-wpn="${u.weaponKey}">${u.weaponPlural}: 0</span>
         </button>
       `;
     }).join('');
@@ -668,6 +693,7 @@ export class ScribeHud {
             <button id="ik-btn-2x" class="ik-btn" type="button" title="Fast Speed (2)">2×</button>
             <button id="ik-btn-keep" class="ik-btn" type="button" title="Re-center on Keep (H / Home)">⌖ Keep</button>
             <button id="ik-btn-campaign" class="ik-btn ik-campaign-btn" type="button" data-action="open-campaign" title="Open Story Campaign Map">📜 Campaign</button>
+            <button id="ik-btn-siege" class="ik-btn ik-siege-btn" type="button" data-action="start-siege" title="Start Pre-Built Castle Siege Defense">🏰 Siege</button>
           </div>
         </div>
 
@@ -680,9 +706,9 @@ export class ScribeHud {
           <span class="ik-res-pill" data-res="meat" title="Salted Game Meat (Granary)"><span class="ik-res-dot" style="background:#b84c3e"></span>Meat <span id="ik-res-meat" class="ik-res-val">0</span></span>
           <span class="ik-res-pill" title="Harvested Wheat (Stockpile)"><span class="ik-res-dot" style="background:#d4b747"></span>Wheat <span id="ik-res-wheat" class="ik-res-val">0</span></span>
           <span class="ik-res-pill" title="Milled Flour Sacks (Stockpile)"><span class="ik-res-dot" style="background:#ece4d1"></span>Flour <span id="ik-res-flour" class="ik-res-val">0</span></span>
-          <span class="ik-res-pill ik-weapon-pill" title="War Bows (Armoury)"><span class="ik-res-dot" style="background:#629c52"></span>Bows <span id="ik-res-bows" class="ik-res-val">0</span></span>
-          <span class="ik-res-pill ik-weapon-pill" title="Ash Spears (Armoury)"><span class="ik-res-dot" style="background:#c4a15e"></span>Spears <span id="ik-res-spears" class="ik-res-val">0</span></span>
-          <span class="ik-res-pill ik-weapon-pill" title="Steel Swords (Armoury)"><span class="ik-res-dot" style="background:#8fb4d4"></span>Swords <span id="ik-res-swords" class="ik-res-val">0</span></span>
+          <span class="ik-res-pill ik-weapon-pill" title="War Bows &amp; Crossbows (Armoury)"><span class="ik-res-dot" style="background:#629c52"></span>Bows <span id="ik-res-bows" class="ik-res-val">0</span></span>
+          <span class="ik-res-pill ik-weapon-pill" title="Ash Spears &amp; Heavy Pikes (Armoury)"><span class="ik-res-dot" style="background:#c4a15e"></span>Spears <span id="ik-res-spears" class="ik-res-val">0</span></span>
+          <span class="ik-res-pill ik-weapon-pill" title="Steel Swords &amp; Iron Maces (Armoury)"><span class="ik-res-dot" style="background:#8fb4d4"></span>Swords <span id="ik-res-swords" class="ik-res-val">0</span></span>
           <span class="ik-res-pill ik-pop-pill" title="Peasant Population / Housing Capacity"><span class="ik-res-dot" style="background:#74c77e"></span>Pop <span id="ik-res-pop" class="ik-res-val">8/8</span></span>
         </div>
 
@@ -951,6 +977,7 @@ export class ScribeHud {
     this.btn2x = hudRoot.querySelector('#ik-btn-2x') as HTMLButtonElement;
     this.btnKeep = hudRoot.querySelector('#ik-btn-keep') as HTMLButtonElement;
     this.btnCampaign = hudRoot.querySelector('#ik-btn-campaign') as HTMLButtonElement;
+    this.btnSiege = hudRoot.querySelector('#ik-btn-siege') as HTMLButtonElement;
     this.btnZoomOut = hudRoot.querySelector('#ik-btn-zoom-out') as HTMLButtonElement;
     this.btnZoomIn = hudRoot.querySelector('#ik-btn-zoom-in') as HTMLButtonElement;
     this.btnEdgeScroll = hudRoot.querySelector('#ik-btn-edge-scroll') as HTMLButtonElement;
@@ -1031,6 +1058,13 @@ export class ScribeHud {
     this.recruitButtons = Array.from(
       this.recruitStripEl.querySelectorAll<HTMLButtonElement>('[data-recruit-unit]'),
     );
+    this.recruitWeaponEls = new Map<string, HTMLSpanElement>();
+    for (const el of Array.from(
+      this.recruitStripEl.querySelectorAll<HTMLSpanElement>('[data-recruit-wpn]'),
+    )) {
+      const key = el.dataset.recruitWpn;
+      if (key) this.recruitWeaponEls.set(key, el);
+    }
     this.skirmishBtn = hudRoot.querySelector('#ik-btn-skirmish') as HTMLButtonElement;
     this.rotateBtn = hudRoot.querySelector('#ik-btn-rotate') as HTMLButtonElement;
     this.rotateOrientEl = hudRoot.querySelector('#ik-rotate-orient') as HTMLSpanElement;
@@ -1074,6 +1108,7 @@ export class ScribeHud {
     this.btn2x.addEventListener('click', () => this.callbacks.onSetSpeed(2));
     this.btnKeep.addEventListener('click', () => this.callbacks.onCenterKeep());
     this.btnCampaign.addEventListener('click', () => this.callbacks.onOpenCampaign?.());
+    this.btnSiege.addEventListener('click', () => this.callbacks.onStartSiegeDefense?.());
 
     this.btnZoomOut.addEventListener('click', () => this.callbacks.onZoomOut());
     this.btnZoomIn.addEventListener('click', () => this.callbacks.onZoomIn());
@@ -1206,7 +1241,14 @@ export class ScribeHud {
       }
 
       const unitType = btn.dataset.recruitUnit as RecruitableUnitType | undefined;
-      if (unitType === 'archer' || unitType === 'spearman' || unitType === 'swordsman') {
+      if (
+        unitType === 'archer' ||
+        unitType === 'crossbowman' ||
+        unitType === 'spearman' ||
+        unitType === 'pikeman' ||
+        unitType === 'maceman' ||
+        unitType === 'swordsman'
+      ) {
         this.callbacks.onRecruitUnit(unitType);
       }
     });
@@ -1426,6 +1468,12 @@ export class ScribeHud {
     }
     const idlePeasants = countIdleCampfirePeasants(state);
     this.recruitIdleEl.textContent = `Idle: ${idlePeasants}`;
+    for (const u of RECRUITABLE_UNITS) {
+      const wpnEl = this.recruitWeaponEls.get(u.weaponKey);
+      if (wpnEl) {
+        wpnEl.textContent = `${u.weaponPlural}: ${state.resources[u.weaponKey]}`;
+      }
+    }
     for (const btn of this.recruitButtons) {
       const unitType = btn.dataset.recruitUnit as RecruitableUnitType;
       const canRecruit = canRecruitUnitNow(state, unitType);
@@ -1688,9 +1736,9 @@ export class ScribeHud {
           : inspectedBuilding.type === 'stone_stairs'
             ? `:s${inspectedBuilding.orientation ?? 'ew'}`
             : inspectedBuilding.type === 'barracks'
-              ? `:r${idlePeasants}:${state.resources.gold}:${state.resources.bows}:${state.resources.spears}:${state.resources.swords}`
+              ? `:r${idlePeasants}:${state.resources.gold}:${state.resources.bows}:${state.resources.crossbows}:${state.resources.spears}:${state.resources.pikes}:${state.resources.swords}:${state.resources.maces}`
               : inspectedBuilding.type === 'armoury'
-                ? `:a${state.resources.bows}:${state.resources.spears}:${state.resources.swords}`
+                ? `:a${state.resources.bows}:${state.resources.crossbows}:${state.resources.spears}:${state.resources.pikes}:${state.resources.swords}:${state.resources.maces}`
                 : '';
       const key = `b:${inspectedBuilding.id}:${inspectedBuilding.hp}:${inspectedBuilding.workerIds.length}:${inspectedBuilding.active}:${Math.round(inspectedBuilding.workProgress * 20)}${extraKey}`;
       if (key === this.lastInspectorKey) return;
@@ -1740,6 +1788,17 @@ export class ScribeHud {
         this.inspActions.innerHTML = `
           <div class="ik-insp-recruit-meta">Idle Peasants: <strong>${idlePeasants}</strong></div>
           <div class="ik-insp-action-row">${btns}</div>
+        `;
+      } else if (inspectedBuilding.type === 'armoury') {
+        this.inspActions.innerHTML = `
+          <div class="ik-insp-recruit-meta">
+            Bows <strong>${state.resources.bows}</strong> ·
+            Xbows <strong>${state.resources.crossbows}</strong> ·
+            Spears <strong>${state.resources.spears}</strong> ·
+            Pikes <strong>${state.resources.pikes}</strong> ·
+            Swords <strong>${state.resources.swords}</strong> ·
+            Maces <strong>${state.resources.maces}</strong>
+          </div>
         `;
       } else {
         this.inspActions.innerHTML = '';

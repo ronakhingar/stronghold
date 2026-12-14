@@ -45,7 +45,10 @@ export type ResourceType =
   | 'meat'
   | 'bows'
   | 'spears'
-  | 'swords';
+  | 'swords'
+  | 'crossbows'
+  | 'pikes'
+  | 'maces';
 
 export type Resources = Record<ResourceType, number>;
 
@@ -240,7 +243,10 @@ export type WaveSpawnSide = 'north' | 'east' | 'west';
 export type UnitType =
   | 'lord'
   | 'archer'
+  | 'crossbowman'
   | 'spearman'
+  | 'pikeman'
+  | 'maceman'
   | 'swordsman'
   | 'battering_ram'
   | 'catapult';
@@ -287,7 +293,7 @@ export interface UnitDef {
   moveSpeed: number;
   isRanged: boolean;
   goldCost: number;
-  weaponCost?: 'bows' | 'spears' | 'swords';
+  weaponCost?: 'bows' | 'spears' | 'swords' | 'crossbows' | 'pikes' | 'maces';
   recruitable: boolean;
   description: string;
 }
@@ -308,6 +314,7 @@ export interface Unit {
   targetUnitId: number | null;
   targetBuildingId: number | null;
   moveTarget: TileCoord | null;
+  preferElevated?: boolean;
   attackTimer: number;
   animTimer: number;
   attackAnimTimer: number;
@@ -316,7 +323,7 @@ export interface Unit {
 
 export interface Projectile {
   id: number;
-  kind: 'arrow' | 'boulder';
+  kind: 'arrow' | 'bolt' | 'boulder';
   faction: UnitFaction;
   sourceUnitId: number;
   targetUnitId: number | null;
@@ -428,6 +435,18 @@ export interface CampaignState {
   objectiveProgress: CampaignObjectiveProgress;
 }
 
+export interface CastleAnimal {
+  id: number;
+  kind: 'hound' | 'deer' | 'sheep';
+  x: number;
+  y: number;
+  direction: Direction8;
+  targetX: number;
+  targetY: number;
+  animTimer: number;
+  pauseTimer: number;
+}
+
 export interface SimState {
   tick: number;
   timeSeconds: number;
@@ -437,6 +456,7 @@ export interface SimState {
   buildings: Building[];
   peasants: Peasant[];
   units: Unit[];
+  animals: CastleAnimal[];
   projectiles: Projectile[];
   effects: VisualEffect[];
   campfire: TileCoord;

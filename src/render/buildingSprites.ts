@@ -2611,29 +2611,30 @@ function drawChiseledMerlon(
 
 function buildStoneWallSprite(): SpriteEntry {
   const w = 88;
-  const h = 88;
+  const h = 90;
   const ax = 44;
-  const ay = 62;
+  const ay = 66;
+  const wallZ = 30;
   const [canvas, ctx] = createSpriteCanvas(w, h);
 
   // Soft warm ambient-occlusion shadow & mossy stone footing
   drawFootprintBase(ctx, ax, ay, 0.5, '#665d4c', '#383126');
 
-  // Main warm weathered limestone ashlar wall block up to parapet walkway z = 24
-  drawIsoBox(ctx, ax, ay, -0.44, -0.44, 0.44, 0.44, 0, 24, WALL_STONE, 'stone');
+  // Main warm weathered limestone ashlar wall block up to parapet walkway z = 30
+  drawIsoBox(ctx, ax, ay, -0.44, -0.44, 0.44, 0.44, 0, wallZ, WALL_STONE, 'stone');
 
   // Subtle corbelled rim shadow band right under parapet walkway
   line(
     ctx,
-    iso(ax, ay, -0.44, 0.44, 22.2),
-    iso(ax, ay, 0.44, 0.44, 22.2),
+    iso(ax, ay, -0.44, 0.44, wallZ - 1.8),
+    iso(ax, ay, 0.44, 0.44, wallZ - 1.8),
     'rgba(32, 26, 18, 0.45)',
     1.1,
   );
   line(
     ctx,
-    iso(ax, ay, 0.44, 0.44, 22.2),
-    iso(ax, ay, 0.44, -0.44, 22.2),
+    iso(ax, ay, 0.44, 0.44, wallZ - 1.8),
+    iso(ax, ay, 0.44, -0.44, wallZ - 1.8),
     'rgba(24, 19, 13, 0.55)',
     1.1,
   );
@@ -2642,23 +2643,23 @@ function buildStoneWallSprite(): SpriteEntry {
   poly(
     ctx,
     [
-      iso(ax, ay, -0.34, -0.34, 24.2),
-      iso(ax, ay, 0.34, -0.34, 24.2),
-      iso(ax, ay, 0.34, 0.34, 24.2),
-      iso(ax, ay, -0.34, 0.34, 24.2),
+      iso(ax, ay, -0.34, -0.34, wallZ + 0.2),
+      iso(ax, ay, 0.34, -0.34, wallZ + 0.2),
+      iso(ax, ay, 0.34, 0.34, wallZ + 0.2),
+      iso(ax, ay, -0.34, 0.34, wallZ + 0.2),
     ],
     '#b3a382',
     '#615745',
     0.8,
   );
-  line(ctx, iso(ax, ay, 0, -0.32, 24.3), iso(ax, ay, 0, 0.32, 24.3), 'rgba(56, 49, 38, 0.36)', 0.8);
-  line(ctx, iso(ax, ay, -0.32, 0, 24.3), iso(ax, ay, 0.32, 0, 24.3), 'rgba(56, 49, 38, 0.36)', 0.8);
+  line(ctx, iso(ax, ay, 0, -0.32, wallZ + 0.3), iso(ax, ay, 0, 0.32, wallZ + 0.3), 'rgba(56, 49, 38, 0.36)', 0.8);
+  line(ctx, iso(ax, ay, -0.32, 0, wallZ + 0.3), iso(ax, ay, 0.32, 0, wallZ + 0.3), 'rgba(56, 49, 38, 0.36)', 0.8);
 
   // Corner crenellation merlons with chiseled sunlit bevel caps
-  drawChiseledMerlon(ctx, ax, ay, -0.46, -0.46, -0.22, -0.22, 24, 29);
-  drawChiseledMerlon(ctx, ax, ay, 0.22, -0.46, 0.46, -0.22, 24, 29);
-  drawChiseledMerlon(ctx, ax, ay, -0.46, 0.22, -0.22, 0.46, 24, 29);
-  drawChiseledMerlon(ctx, ax, ay, 0.22, 0.22, 0.46, 0.46, 24, 29);
+  drawChiseledMerlon(ctx, ax, ay, -0.46, -0.46, -0.22, -0.22, wallZ, wallZ + 5);
+  drawChiseledMerlon(ctx, ax, ay, 0.22, -0.46, 0.46, -0.22, wallZ, wallZ + 5);
+  drawChiseledMerlon(ctx, ax, ay, -0.46, 0.22, -0.22, 0.46, wallZ, wallZ + 5);
+  drawChiseledMerlon(ctx, ax, ay, 0.22, 0.22, 0.46, 0.46, wallZ, wallZ + 5);
 
   return { canvas, anchorX: ax, anchorY: ay };
 }
@@ -2675,6 +2676,7 @@ export function drawWallConnectors(
 ): void {
   const ax = screenX;
   const ay = screenY;
+  const wallZ = 30;
   const bridgeStone: BoxColors = {
     top: '#b3a382',
     left: '#9d8f74',
@@ -2684,28 +2686,28 @@ export function drawWallConnectors(
 
   // Back connections first (w: u = -0.5, n: v = -0.5)
   if (neighbors.w) {
-    drawIsoBox(ctx, ax, ay, -0.54, -0.42, -0.36, 0.42, 0, 24, bridgeStone, 'stone');
+    drawIsoBox(ctx, ax, ay, -0.54, -0.42, -0.36, 0.42, 0, wallZ, bridgeStone, 'stone');
     poly(
       ctx,
       [
-        iso(ax, ay, -0.54, -0.32, 24.4),
-        iso(ax, ay, -0.2, -0.32, 24.4),
-        iso(ax, ay, -0.2, 0.32, 24.4),
-        iso(ax, ay, -0.54, 0.32, 24.4),
+        iso(ax, ay, -0.54, -0.32, wallZ + 0.4),
+        iso(ax, ay, -0.2, -0.32, wallZ + 0.4),
+        iso(ax, ay, -0.2, 0.32, wallZ + 0.4),
+        iso(ax, ay, -0.54, 0.32, wallZ + 0.4),
       ],
       '#b3a382',
     );
   }
 
   if (neighbors.n) {
-    drawIsoBox(ctx, ax, ay, -0.42, -0.54, 0.42, -0.36, 0, 24, bridgeStone, 'stone');
+    drawIsoBox(ctx, ax, ay, -0.42, -0.54, 0.42, -0.36, 0, wallZ, bridgeStone, 'stone');
     poly(
       ctx,
       [
-        iso(ax, ay, -0.32, -0.54, 24.4),
-        iso(ax, ay, 0.32, -0.54, 24.4),
-        iso(ax, ay, 0.32, -0.2, 24.4),
-        iso(ax, ay, -0.32, -0.2, 24.4),
+        iso(ax, ay, -0.32, -0.54, wallZ + 0.4),
+        iso(ax, ay, 0.32, -0.54, wallZ + 0.4),
+        iso(ax, ay, 0.32, -0.2, wallZ + 0.4),
+        iso(ax, ay, -0.32, -0.2, wallZ + 0.4),
       ],
       '#b3a382',
     );
@@ -2713,28 +2715,28 @@ export function drawWallConnectors(
 
   // Front connections (e: u = +0.5, s: v = +0.5)
   if (neighbors.e) {
-    drawIsoBox(ctx, ax, ay, 0.36, -0.42, 0.54, 0.42, 0, 24, bridgeStone, 'stone');
+    drawIsoBox(ctx, ax, ay, 0.36, -0.42, 0.54, 0.42, 0, wallZ, bridgeStone, 'stone');
     poly(
       ctx,
       [
-        iso(ax, ay, 0.2, -0.32, 24.4),
-        iso(ax, ay, 0.54, -0.32, 24.4),
-        iso(ax, ay, 0.54, 0.32, 24.4),
-        iso(ax, ay, 0.2, 0.32, 24.4),
+        iso(ax, ay, 0.2, -0.32, wallZ + 0.4),
+        iso(ax, ay, 0.54, -0.32, wallZ + 0.4),
+        iso(ax, ay, 0.54, 0.32, wallZ + 0.4),
+        iso(ax, ay, 0.2, 0.32, wallZ + 0.4),
       ],
       '#b3a382',
     );
   }
 
   if (neighbors.s) {
-    drawIsoBox(ctx, ax, ay, -0.42, 0.36, 0.42, 0.54, 0, 24, bridgeStone, 'stone');
+    drawIsoBox(ctx, ax, ay, -0.42, 0.36, 0.42, 0.54, 0, wallZ, bridgeStone, 'stone');
     poly(
       ctx,
       [
-        iso(ax, ay, -0.32, 0.2, 24.4),
-        iso(ax, ay, 0.32, 0.2, 24.4),
-        iso(ax, ay, 0.32, 0.54, 24.4),
-        iso(ax, ay, -0.32, 0.54, 24.4),
+        iso(ax, ay, -0.32, 0.2, wallZ + 0.4),
+        iso(ax, ay, 0.32, 0.2, wallZ + 0.4),
+        iso(ax, ay, 0.32, 0.54, wallZ + 0.4),
+        iso(ax, ay, -0.32, 0.54, wallZ + 0.4),
       ],
       '#b3a382',
     );
@@ -2746,9 +2748,11 @@ export function drawWallConnectors(
 // ---------------------------------------------------------------------------
 function buildStoneStairsSprite(orientation: BuildingOrientation = 'ew'): SpriteEntry {
   const w = 88;
-  const h = 88;
+  const h = 90;
   const ax = 44;
-  const ay = 62;
+  const ay = 66;
+  const topZ = 30;
+  const railTopZ = topZ + 2;
   const [canvas, ctx] = createSpriteCanvas(w, h);
 
   drawFootprintBase(ctx, ax, ay, 0.48, '#665d4c', '#383126');
@@ -2762,7 +2766,7 @@ function buildStoneStairsSprite(orientation: BuildingOrientation = 'ew'): Sprite
   const stepCount = 6;
 
   if (orientation === 'ew') {
-    // 'ew': Stone steps ascend cleanly along the X-axis (NW <-> SE) up to z = 24px parapet.
+    // 'ew': Stone steps ascend cleanly along the X-axis (NW <-> SE) up to z = 30px parapet.
     drawIsoBox(
       ctx,
       ax,
@@ -2772,33 +2776,33 @@ function buildStoneStairsSprite(orientation: BuildingOrientation = 'ew'): Sprite
       -0.16,
       0.44,
       0,
-      24,
+      topZ,
       WALL_STONE,
       'stone',
     );
 
-    // Crisp top landing flagstone slab flush with adjacent wall parapets (z = 24px)
+    // Crisp top landing flagstone slab flush with adjacent wall parapets (z = 30px)
     poly(
       ctx,
       [
-        iso(ax, ay, -0.43, -0.36, 24.2),
-        iso(ax, ay, -0.16, -0.36, 24.2),
-        iso(ax, ay, -0.16, 0.36, 24.2),
-        iso(ax, ay, -0.43, 0.36, 24.2),
+        iso(ax, ay, -0.43, -0.36, topZ + 0.2),
+        iso(ax, ay, -0.16, -0.36, topZ + 0.2),
+        iso(ax, ay, -0.16, 0.36, topZ + 0.2),
+        iso(ax, ay, -0.43, 0.36, topZ + 0.2),
       ],
       '#d4c6a6',
       '#615745',
       0.9,
     );
-    line(ctx, iso(ax, ay, -0.3, -0.36, 24.3), iso(ax, ay, -0.3, 0.36, 24.3), 'rgba(56, 49, 38, 0.42)', 0.8);
-    line(ctx, iso(ax, ay, -0.43, 0, 24.3), iso(ax, ay, -0.16, 0, 24.3), 'rgba(56, 49, 38, 0.42)', 0.8);
+    line(ctx, iso(ax, ay, -0.3, -0.36, topZ + 0.3), iso(ax, ay, -0.3, 0.36, topZ + 0.3), 'rgba(56, 49, 38, 0.42)', 0.8);
+    line(ctx, iso(ax, ay, -0.43, 0, topZ + 0.3), iso(ax, ay, -0.16, 0, topZ + 0.3), 'rgba(56, 49, 38, 0.42)', 0.8);
 
     // Back NE low stone balustrade stringer curb with chamfered cap stones
     poly(
       ctx,
       [
-        iso(ax, ay, -0.18, -0.44, 26),
-        iso(ax, ay, -0.18, -0.36, 26),
+        iso(ax, ay, -0.18, -0.44, railTopZ),
+        iso(ax, ay, -0.18, -0.36, railTopZ),
         iso(ax, ay, 0.46, -0.36, 5),
         iso(ax, ay, 0.46, -0.44, 5),
       ],
@@ -2807,11 +2811,11 @@ function buildStoneStairsSprite(orientation: BuildingOrientation = 'ew'): Sprite
       1,
     );
 
-    // 6 sunlit carved limestone step treads rising up to z = 24px parapet height
+    // 6 sunlit carved limestone step treads rising up to z = 30px parapet height
     for (let i = 0; i < stepCount; i++) {
       const u0 = -0.16 + i * 0.1;
       const u1 = u0 + 0.11;
-      const zTop = Math.round(24 - i * 3.8);
+      const zTop = Math.round(topZ - i * 4.8);
       drawIsoBox(ctx, ax, ay, u0, -0.38, u1, 0.38, 0, zTop, stepColors);
       line(
         ctx,
@@ -2833,7 +2837,7 @@ function buildStoneStairsSprite(orientation: BuildingOrientation = 'ew'): Sprite
     poly(
       ctx,
       [
-        iso(ax, ay, -0.18, 0.44, 26),
+        iso(ax, ay, -0.18, 0.44, railTopZ),
         iso(ax, ay, 0.46, 0.44, 5),
         iso(ax, ay, 0.46, 0.44, 0),
         iso(ax, ay, -0.18, 0.44, 0),
@@ -2855,8 +2859,8 @@ function buildStoneStairsSprite(orientation: BuildingOrientation = 'ew'): Sprite
     poly(
       ctx,
       [
-        iso(ax, ay, -0.18, 0.36, 26),
-        iso(ax, ay, -0.18, 0.44, 26),
+        iso(ax, ay, -0.18, 0.36, railTopZ),
+        iso(ax, ay, -0.18, 0.44, railTopZ),
         iso(ax, ay, 0.46, 0.44, 5),
         iso(ax, ay, 0.46, 0.36, 5),
       ],
@@ -2866,11 +2870,11 @@ function buildStoneStairsSprite(orientation: BuildingOrientation = 'ew'): Sprite
     );
     // Chamfered cap joints along handrail
     for (const uCap of [-0.04, 0.14, 0.32]) {
-      const zCap = 26 - ((uCap + 0.18) / 0.64) * 21;
+      const zCap = railTopZ - ((uCap + 0.18) / 0.64) * (railTopZ - 5);
       line(ctx, iso(ax, ay, uCap, 0.36, zCap), iso(ax, ay, uCap, 0.44, zCap), '#4e4435', 0.9);
     }
   } else {
-    // 'ns': Stone steps ascend cleanly along the Y-axis (NE <-> SW) up to z = 24px parapet.
+    // 'ns': Stone steps ascend cleanly along the Y-axis (NE <-> SW) up to z = 30px parapet.
     drawIsoBox(
       ctx,
       ax,
@@ -2880,33 +2884,33 @@ function buildStoneStairsSprite(orientation: BuildingOrientation = 'ew'): Sprite
       0.44,
       -0.16,
       0,
-      24,
+      topZ,
       WALL_STONE,
       'stone',
     );
 
-    // Crisp top landing flagstone slab flush with adjacent wall parapets (z = 24px)
+    // Crisp top landing flagstone slab flush with adjacent wall parapets (z = 30px)
     poly(
       ctx,
       [
-        iso(ax, ay, -0.36, -0.43, 24.2),
-        iso(ax, ay, 0.36, -0.43, 24.2),
-        iso(ax, ay, 0.36, -0.16, 24.2),
-        iso(ax, ay, -0.36, -0.16, 24.2),
+        iso(ax, ay, -0.36, -0.43, topZ + 0.2),
+        iso(ax, ay, 0.36, -0.43, topZ + 0.2),
+        iso(ax, ay, 0.36, -0.16, topZ + 0.2),
+        iso(ax, ay, -0.36, -0.16, topZ + 0.2),
       ],
       '#d4c6a6',
       '#615745',
       0.9,
     );
-    line(ctx, iso(ax, ay, -0.36, -0.3, 24.3), iso(ax, ay, 0.36, -0.3, 24.3), 'rgba(56, 49, 38, 0.42)', 0.8);
-    line(ctx, iso(ax, ay, 0, -0.43, 24.3), iso(ax, ay, 0, -0.16, 24.3), 'rgba(56, 49, 38, 0.42)', 0.8);
+    line(ctx, iso(ax, ay, -0.36, -0.3, topZ + 0.3), iso(ax, ay, 0.36, -0.3, topZ + 0.3), 'rgba(56, 49, 38, 0.42)', 0.8);
+    line(ctx, iso(ax, ay, 0, -0.43, topZ + 0.3), iso(ax, ay, 0, -0.16, topZ + 0.3), 'rgba(56, 49, 38, 0.42)', 0.8);
 
     // Back NW weathered sandstone handrail
     poly(
       ctx,
       [
-        iso(ax, ay, -0.44, -0.18, 26),
-        iso(ax, ay, -0.36, -0.18, 26),
+        iso(ax, ay, -0.44, -0.18, railTopZ),
+        iso(ax, ay, -0.36, -0.18, railTopZ),
         iso(ax, ay, -0.36, 0.46, 5),
         iso(ax, ay, -0.44, 0.46, 5),
       ],
@@ -2915,11 +2919,11 @@ function buildStoneStairsSprite(orientation: BuildingOrientation = 'ew'): Sprite
       1,
     );
 
-    // 6 sunlit carved limestone step treads rising up to z = 24px parapet height
+    // 6 sunlit carved limestone step treads rising up to z = 30px parapet height
     for (let i = 0; i < stepCount; i++) {
       const v0 = -0.16 + i * 0.1;
       const v1 = v0 + 0.11;
-      const zTop = Math.round(24 - i * 3.8);
+      const zTop = Math.round(topZ - i * 4.8);
       drawIsoBox(ctx, ax, ay, -0.38, v0, 0.38, v1, 0, zTop, stepColors);
       line(
         ctx,
@@ -2941,7 +2945,7 @@ function buildStoneStairsSprite(orientation: BuildingOrientation = 'ew'): Sprite
     poly(
       ctx,
       [
-        iso(ax, ay, 0.44, -0.18, 26),
+        iso(ax, ay, 0.44, -0.18, railTopZ),
         iso(ax, ay, 0.44, 0.46, 5),
         iso(ax, ay, 0.44, 0.46, 0),
         iso(ax, ay, 0.44, -0.18, 0),
@@ -2963,8 +2967,8 @@ function buildStoneStairsSprite(orientation: BuildingOrientation = 'ew'): Sprite
     poly(
       ctx,
       [
-        iso(ax, ay, 0.36, -0.18, 26),
-        iso(ax, ay, 0.44, -0.18, 26),
+        iso(ax, ay, 0.36, -0.18, railTopZ),
+        iso(ax, ay, 0.44, -0.18, railTopZ),
         iso(ax, ay, 0.44, 0.46, 5),
         iso(ax, ay, 0.36, 0.46, 5),
       ],
@@ -2973,7 +2977,7 @@ function buildStoneStairsSprite(orientation: BuildingOrientation = 'ew'): Sprite
       1,
     );
     for (const vCap of [-0.04, 0.14, 0.32]) {
-      const zCap = 26 - ((vCap + 0.18) / 0.64) * 21;
+      const zCap = railTopZ - ((vCap + 0.18) / 0.64) * (railTopZ - 5);
       line(ctx, iso(ax, ay, 0.36, vCap, zCap), iso(ax, ay, 0.44, vCap, zCap), '#4e4435', 0.9);
     }
   }

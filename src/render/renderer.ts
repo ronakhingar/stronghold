@@ -22,6 +22,7 @@ import type {
   BuildingOrientation,
   BuildingType,
   CameraRotation,
+  CastleAnimal,
   MapData,
   Projectile,
   RubblePatch,
@@ -33,6 +34,7 @@ import type {
 import {
   createAmbientBirds,
   getAnimFrame,
+  getAnimalDepthKey,
   getRotatedArrowAngle,
   getRotatedBuildingDepthKey,
   getRotatedPeasantDepthKey,
@@ -308,6 +310,13 @@ export class IsoRenderer {
       recordEntity(u.id, u.x, u.y, u.animTimer);
     }
 
+    if (state.animals) {
+      for (let i = 0; i < state.animals.length; i++) {
+        const a = state.animals[i];
+        recordEntity(1_000_000 + a.id, a.x, a.y, a.animTimer);
+      }
+    }
+
     this.prevEntityPos = nextPrev;
     this.currEntityPos = nextCurr;
     this.lastRecordedTick = state.tick;
@@ -328,9 +337,7 @@ export class IsoRenderer {
     const iy = prev.y + (y - prev.y) * alpha;
     const animDelta = animTimer - prev.animTimer;
     const iAnimTimer =
-      animDelta >= 0 && animDelta <= 0.25
-        ? prev.animTimer + animDelta * alpha
-        : animTimer;
+      animDelta >= 0 ? prev.animTimer + animDelta * alpha : animTimer;
     return { x: ix, y: iy, animTimer: iAnimTimer };
   }
 
@@ -618,6 +625,42 @@ export class IsoRenderer {
       });
     }
 
+    // 2f. Castle pets (hounds, sheep) & valley wildlife (deer)
+    if (state.animals) {
+      for (let i = 0; i < state.animals.length; i++) {
+        const animal = state.animals[i];
+        const interp = this.getInterpolatedSnapshot(
+          1_000_000 + animal.id,
+          animal.x,
+          animal.y,
+          animal.animTimer,
+          clampedAlpha,
+        );
+        if (
+          interp.x < bounds.minX - 2 ||
+          interp.x > bounds.maxX + 2 ||
+          interp.y < bounds.minY - 2 ||
+          interp.y > bounds.maxY + 2
+        ) {
+          continue;
+        }
+        const elev = getInterpolatedElevation(map, interp.x, interp.y);
+        const pos = gridToScreenRotated(interp.x, interp.y, elev, rot, map.width, map.height);
+        const viewAnimal: CastleAnimal = {
+          ...animal,
+          x: interp.x,
+          y: interp.y,
+          animTimer: interp.animTimer,
+          direction: rot === 0 ? animal.direction : rotateDirection8(animal.direction, rot),
+        };
+        renderQueue.push({
+          depthKey: getAnimalDepthKey(viewAnimal, rot, map.width, map.height),
+          tieKey: 500_000 + animal.id,
+          draw: () => this.drawAnimal(ctx, viewAnimal, pos.x, pos.y),
+        });
+      }
+    }
+
     // Sort back-to-front and render all entities in true painter's order
     renderQueue.sort((a, b) => {
       if (a.depthKey !== b.depthKey) return a.depthKey - b.depthKey;
@@ -685,7 +728,7 @@ export class IsoRenderer {
                   : 1;
             const zPx =
               hoveredBuilding.type === 'stone_stairs'
-                ? 12
+                ? UNIT_WALL_ELEVATION_PX * 0.5
                 : (hoveredBuilding.wallHeight ?? defaultWallHeight) * UNIT_WALL_ELEVATION_PX;
             this.drawElevatedParapetHover(
               ctx,
@@ -1699,6 +1742,64 @@ export class IsoRenderer {
         ctx.fill();
 
         ctx.restore();
+      } else if (p.kind === 'bolt') {
+        // Gleaming fast iron crossbow bolt with short dark fletching
+        const shadowAlpha = Math.max(0.12, 0.34 - p.z * 0.045);
+        ctx.fillStyle = `rgba(16, 14, 10, ${shadowAlpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(ground.x, ground.y, 3.6, 1.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(angle);
+
+        // Crisp silver-blue speed streak behind iron bolt
+        ctx.strokeStyle =
+          p.faction === 'player' ? 'rgba(204, 224, 245, 0.42)' : 'rgba(235, 96, 86, 0.38)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-16, 0);
+        ctx.lineTo(-5, 0);
+        ctx.stroke();
+
+        // Heavy dark iron casing + gleaming steel quarrel shaft
+        ctx.strokeStyle = '#181c22';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-5, 0);
+        ctx.lineTo(5.5, 0);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#aebbc7';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-5, 0);
+        ctx.lineTo(4.5, 0);
+        ctx.stroke();
+
+        // Broad diamond steel bodkin tip
+        ctx.fillStyle = '#edf4fa';
+        ctx.beginPath();
+        ctx.moveTo(3.8, -2.0);
+        ctx.lineTo(8.2, 0);
+        ctx.lineTo(3.8, 2.0);
+        ctx.lineTo(4.8, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Short dark leather/iron-trimmed fletching
+        ctx.fillStyle = p.faction === 'player' ? '#2c323a' : '#7a1c18';
+        ctx.beginPath();
+        ctx.moveTo(-6.2, -1.9);
+        ctx.lineTo(-3.2, -0.5);
+        ctx.lineTo(-4.4, 0);
+        ctx.lineTo(-3.2, 0.5);
+        ctx.lineTo(-6.2, 1.9);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
       } else {
         // Ground shadow softens as arrow arcs higher
         const shadowAlpha = Math.max(0.12, 0.36 - p.z * 0.045);
@@ -2313,6 +2414,185 @@ export class IsoRenderer {
     ctx.fill();
 
     ctx.drawImage(entry.canvas, cx + ox - entry.anchorX, cy + oy - entry.anchorY);
+  }
+
+  private drawAnimal(
+    ctx: CanvasRenderingContext2D,
+    animal: Readonly<CastleAnimal>,
+    screenX: number,
+    screenY: number,
+  ): void {
+    const ax = Math.round(screenX);
+    const ay = Math.round(screenY);
+    const t = Number.isFinite(animal.animTimer) ? animal.animTimer : 0;
+    const isMoving = animal.pauseTimer <= 0;
+    const flipX =
+      animal.direction === 'W' || animal.direction === 'NW' || animal.direction === 'SW';
+    const stride = isMoving ? Math.sin(t * (animal.kind === 'deer' ? 11.5 : 9.0)) : 0;
+    const bob = isMoving ? -Math.abs(stride) * (animal.kind === 'deer' ? 2.2 : 1.1) : Math.sin(t * 2.4) * 0.4;
+
+    ctx.save();
+    // Soft ground shadow
+    ctx.fillStyle = 'rgba(14, 12, 9, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(
+      ax,
+      ay + 1,
+      animal.kind === 'deer' ? 6.5 : 5.5,
+      animal.kind === 'deer' ? 2.6 : 2.3,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+
+    ctx.translate(ax, ay + bob);
+    if (flipX) {
+      ctx.scale(-1, 1);
+    }
+
+    if (animal.kind === 'hound') {
+      // Castle Hound: warm tan-brown coat, perked ears, crimson collar, trotting legs & wagging tail
+      const wag = Math.sin(t * 14) * 1.8;
+      // Wagging tail
+      ctx.strokeStyle = '#8f5c2e';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-4.5, -4.5);
+      ctx.quadraticCurveTo(-7.5, -7 + wag * 0.4, -8, -8.5 + wag);
+      ctx.stroke();
+
+      // Trotting legs
+      ctx.strokeStyle = '#754822';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-3, -3);
+      ctx.lineTo(-3.5 + stride * 1.8, 0.5);
+      ctx.moveTo(2.5, -3);
+      ctx.lineTo(3 - stride * 1.8, 0.5);
+      ctx.stroke();
+
+      // Body
+      ctx.fillStyle = '#b87c44';
+      ctx.beginPath();
+      ctx.ellipse(0, -4.5, 5.2, 2.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d1985e';
+      ctx.beginPath();
+      ctx.ellipse(0.5, -5.2, 3.6, 1.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Collar
+      ctx.strokeStyle = '#b82a24';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(3.2, -6.2);
+      ctx.lineTo(4.6, -4.2);
+      ctx.stroke();
+
+      // Head & snout
+      ctx.fillStyle = '#b87c44';
+      ctx.beginPath();
+      ctx.ellipse(5.0, -6.8, 2.6, 2.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(6.2, -6.6, 2.2, 1.6);
+      // Perked ears
+      ctx.fillStyle = '#754822';
+      ctx.beginPath();
+      ctx.moveTo(3.8, -8.2);
+      ctx.lineTo(4.4, -10.5);
+      ctx.lineTo(5.6, -8.3);
+      ctx.closePath();
+      ctx.fill();
+      // Nose
+      ctx.fillStyle = '#1c1816';
+      ctx.fillRect(8.0, -6.6, 1, 1);
+    } else if (animal.kind === 'sheep') {
+      // Sheep: fluffy cream wool body, dark face/ears/hooves, grazing bob
+      const grazeY = !isMoving ? Math.max(0, Math.sin(t * 2.2)) * 2.2 : 0;
+
+      // Dark hooves
+      ctx.strokeStyle = '#2d2724';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-2.8, -2.5);
+      ctx.lineTo(-3.0 + stride * 1.3, 0.5);
+      ctx.moveTo(2.4, -2.5);
+      ctx.lineTo(2.6 - stride * 1.3, 0.5);
+      ctx.stroke();
+
+      // Fluffy wool clouds
+      ctx.fillStyle = '#ded4be';
+      ctx.beginPath();
+      ctx.ellipse(0, -4.5, 5.4, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f5efe0';
+      ctx.beginPath();
+      ctx.arc(-2.2, -5.2, 2.5, 0, Math.PI * 2);
+      ctx.arc(0.4, -5.8, 2.8, 0, Math.PI * 2);
+      ctx.arc(2.6, -5.0, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dark face & floppy ears
+      ctx.fillStyle = '#362f2b';
+      ctx.beginPath();
+      ctx.ellipse(5.2, -5.2 + grazeY, 2.3, 1.9, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(3.4, -6.2 + grazeY, 1.6, 2.4);
+    } else {
+      // Valley Deer: graceful russet coat, white tail tuft, branching antlers, nimble bounding step
+      // White tail tuft
+      ctx.fillStyle = '#f5f0e6';
+      ctx.beginPath();
+      ctx.ellipse(-5.8, -6.6, 1.6, 1.2, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Slender legs
+      ctx.strokeStyle = '#6b3b1c';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-3.5, -4.5);
+      ctx.lineTo(-4.2 + stride * 2.4, 0.5);
+      ctx.moveTo(3.2, -4.5);
+      ctx.lineTo(3.8 - stride * 2.4, 0.5);
+      ctx.stroke();
+
+      // Graceful russet body & cream underbelly
+      ctx.fillStyle = '#a86434';
+      ctx.beginPath();
+      ctx.ellipse(0, -6.0, 5.8, 2.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d9bea0';
+      ctx.beginPath();
+      ctx.ellipse(0.4, -4.8, 3.8, 1.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Upright neck & head
+      ctx.fillStyle = '#a86434';
+      ctx.beginPath();
+      ctx.moveTo(3.2, -6.5);
+      ctx.lineTo(4.8, -11.2);
+      ctx.lineTo(6.6, -10.8);
+      ctx.lineTo(5.2, -5.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(6.4, -11.0, 2.3, 1.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Branching antlers
+      ctx.strokeStyle = '#cbb896';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(5.2, -12.2);
+      ctx.lineTo(4.2, -15.6);
+      ctx.moveTo(4.7, -14.0);
+      ctx.lineTo(6.2, -15.2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
   }
 
   private drawElevatedParapetHover(

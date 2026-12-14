@@ -37,8 +37,11 @@ const RESOURCE_DISPLAY_ORDER: ReadonlyArray<{ key: ResourceType; label: string }
   { key: 'bread', label: 'Bread' },
   { key: 'meat', label: 'Meat' },
   { key: 'bows', label: 'Bows' },
+  { key: 'crossbows', label: 'Xbows' },
   { key: 'spears', label: 'Spears' },
+  { key: 'pikes', label: 'Pikes' },
   { key: 'swords', label: 'Swords' },
+  { key: 'maces', label: 'Maces' },
 ];
 
 const CORE_NON_DEMOLISHABLE = new Set<string>(['keep', 'stockpile', 'granary']);
@@ -213,11 +216,20 @@ export class ContextPopover {
       case 'recruit-archer':
         this.callbacks.onRecruit('archer');
         break;
+      case 'recruit-crossbowman':
+        this.callbacks.onRecruit('crossbowman');
+        break;
       case 'recruit-spearman':
         this.callbacks.onRecruit('spearman');
         break;
+      case 'recruit-pikeman':
+        this.callbacks.onRecruit('pikeman');
+        break;
       case 'recruit-swordsman':
         this.callbacks.onRecruit('swordsman');
+        break;
+      case 'recruit-maceman':
+        this.callbacks.onRecruit('maceman');
         break;
       case 'demolish':
         this.callbacks.onDemolish(bid);
@@ -327,8 +339,11 @@ export class ContextPopover {
       state.resources.stone,
       state.resources.gold,
       state.resources.bows,
+      state.resources.crossbows,
       state.resources.spears,
+      state.resources.pikes,
       state.resources.swords,
+      state.resources.maces,
     ].join(':');
   }
 
@@ -400,8 +415,11 @@ export class ContextPopover {
     } else if (b.type === 'barracks') {
       const units: Array<{ type: RecruitableUnitType; label: string; weapon: string }> = [
         { type: 'archer', label: 'Archer', weapon: 'Bow' },
-        { type: 'spearman', label: 'Spearman', weapon: 'Spear' },
-        { type: 'swordsman', label: 'Swordsman', weapon: 'Sword' },
+        { type: 'crossbowman', label: 'Crossbow', weapon: 'Xbow' },
+        { type: 'spearman', label: 'Spear', weapon: 'Spear' },
+        { type: 'pikeman', label: 'Pike', weapon: 'Pike' },
+        { type: 'swordsman', label: 'Sword', weapon: 'Sword' },
+        { type: 'maceman', label: 'Mace', weapon: 'Mace' },
       ];
       const recruitBtns = units
         .map((u) => {

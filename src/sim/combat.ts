@@ -24,7 +24,13 @@ import type {
 } from './types';
 import { emitAudioEvent } from './waves';
 
-export type RecruitableUnitType = 'archer' | 'spearman' | 'swordsman';
+export type RecruitableUnitType =
+  | 'archer'
+  | 'crossbowman'
+  | 'spearman'
+  | 'pikeman'
+  | 'maceman'
+  | 'swordsman';
 
 export interface RecruitUnitResult {
   ok: boolean;
@@ -65,6 +71,20 @@ export const UNIT_DEFS: Record<UnitType, UnitDef> = {
     recruitable: true,
     description: 'Longbowman who gains bonus range and cover atop stone walls and square towers.',
   },
+  crossbowman: {
+    type: 'crossbowman',
+    name: 'Crossbowman',
+    maxHp: 75,
+    attackDamage: 19,
+    attackRange: 7.5,
+    attackCooldown: 1.65,
+    moveSpeed: 2.3,
+    isRanged: true,
+    goldCost: 20,
+    weaponCost: 'crossbows',
+    recruitable: true,
+    description: 'Armored marksman firing high-velocity steel bolts with devastating piercing power.',
+  },
   spearman: {
     type: 'spearman',
     name: 'Spearman',
@@ -78,6 +98,34 @@ export const UNIT_DEFS: Record<UnitType, UnitDef> = {
     weaponCost: 'spears',
     recruitable: true,
     description: 'Swift infantry armed with an ash spear for holding gates and skirmishing.',
+  },
+  pikeman: {
+    type: 'pikeman',
+    name: 'Heavy Pikeman',
+    maxHp: 175,
+    attackDamage: 16,
+    attackRange: 1.7,
+    attackCooldown: 1.05,
+    moveSpeed: 2.0,
+    isRanged: false,
+    goldCost: 22,
+    weaponCost: 'pikes',
+    recruitable: true,
+    description: 'Heavy plate-armored bulwark with long pike reach to hold castle breaches.',
+  },
+  maceman: {
+    type: 'maceman',
+    name: 'Maceman',
+    maxHp: 115,
+    attackDamage: 22,
+    attackRange: 1.35,
+    attackCooldown: 0.85,
+    moveSpeed: 3.3,
+    isRanged: false,
+    goldCost: 18,
+    weaponCost: 'maces',
+    recruitable: true,
+    description: 'Fast armored shock troop wielding a spiked iron mace.',
   },
   swordsman: {
     type: 'swordsman',
@@ -370,10 +418,76 @@ export function recruitUnit(
   return { ok: true, unit };
 }
 
+function collectBattlementSpreadTargets(
+  state: SimState,
+  gx: number,
+  gy: number,
+  neededCount: number,
+): TileCoord[] {
+  const result: TileCoord[] = [];
+  const seen = new Set<string>();
+  const pushTile = (tx: number, ty: number) => {
+    const key = `${tx},${ty}`;
+    if (seen.has(key)) return;
+    if (!isTileElevatedWalkable(state, tx, ty)) return;
+    seen.add(key);
+    result.push({ x: tx, y: ty });
+  };
+
+  pushTile(gx, gy);
+
+  // 1. Prioritize all tiles of the clicked fortification structure (e.g. 2x2/3x3 tower or gatehouse)
+  const clickedBld = getBuildingAt(state, gx, gy);
+  if (clickedBld && isTileElevatedWalkable(state, gx, gy)) {
+    const bldTiles: TileCoord[] = [];
+    for (let ty = clickedBld.y; ty < clickedBld.y + clickedBld.height; ty++) {
+      for (let tx = clickedBld.x; tx < clickedBld.x + clickedBld.width; tx++) {
+        if (tx === gx && ty === gy) continue;
+        bldTiles.push({ x: tx, y: ty });
+      }
+    }
+    bldTiles.sort((a, b) => {
+      const da = Math.hypot(a.x - gx, a.y - gy);
+      const db = Math.hypot(b.x - gx, b.y - gy);
+      if (Math.abs(da - db) > 1e-6) return da - db;
+      return a.y !== b.y ? a.y - b.y : a.x - b.x;
+    });
+    for (let i = 0; i < bldTiles.length; i++) {
+      pushTile(bldTiles[i].x, bldTiles[i].y);
+    }
+  }
+
+  // 2. BFS outward across connected battlements so larger squads spread along adjacent walls/towers
+  const maxCandidates = Math.max(neededCount, 16);
+  let head = 0;
+  const dirs: ReadonlyArray<readonly [number, number]> = [
+    [0, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+    [-1, -1],
+  ];
+  while (head < result.length && result.length < maxCandidates) {
+    const cur = result[head++];
+    for (let d = 0; d < dirs.length; d++) {
+      const nx = cur.x + dirs[d][0];
+      const ny = cur.y + dirs[d][1];
+      if (Math.max(Math.abs(nx - gx), Math.abs(ny - gy)) > 8) continue;
+      pushTile(nx, ny);
+      if (result.length >= maxCandidates) break;
+    }
+  }
+
+  return result;
+}
+
 /**
  * Commands player units to march to `goal` using elevation-aware pathfinding.
  * Multiple units marching to ground spread neatly into a tight formation;
- * units ordered onto walls or towers stack cleanly on the elevated fortification tile.
+ * units ordered onto walls, gatehouses, or towers spread across distinct walkable battlement tiles.
  */
 export function commandUnitsMove(
   state: SimState,
@@ -391,6 +505,11 @@ export function commandUnitsMove(
   const gy = Math.round(goal.y);
   const goalIsElevated = isTileElevatedWalkable(state, gx, gy);
 
+  const battlementTargets =
+    goalIsElevated && targets.length > 1
+      ? collectBattlementSpreadTargets(state, gx, gy, targets.length)
+      : null;
+
   const usedTiles = new Set<string>();
   let commanded = 0;
 
@@ -398,7 +517,9 @@ export function commandUnitsMove(
     const unit = targets[i];
     let assignedGoal: TileCoord = { x: gx, y: gy };
 
-    if (!goalIsElevated && targets.length > 1) {
+    if (battlementTargets && battlementTargets.length > 0) {
+      assignedGoal = battlementTargets[i % battlementTargets.length];
+    } else if (!goalIsElevated && targets.length > 1) {
       for (let k = 0; k < FORMATION_OFFSETS.length; k++) {
         const [ox, oy] = FORMATION_OFFSETS[k];
         const cx = gx + ox;
@@ -415,6 +536,7 @@ export function commandUnitsMove(
 
     unit.targetUnitId = null;
     unit.targetBuildingId = null;
+    unit.preferElevated = preferElevated;
 
     const ux = Math.round(unit.x);
     const uy = Math.round(unit.y);
@@ -446,6 +568,19 @@ export function commandUnitsMove(
         commanded++;
       }
     }
+  }
+
+  if (
+    commanded === 0 &&
+    goalIsElevated &&
+    !isTileWalkable(state, gx, gy) &&
+    targets.some((u) => u.wallHeight === 0)
+  ) {
+    pushScribeAlert(
+      state,
+      'warn',
+      'Attach Stone Stairs or a Gatehouse so troops can climb onto walls!',
+    );
   }
 
   return commanded;
@@ -669,10 +804,23 @@ function updateUnitWallHeightOnTileChange(
     return;
   }
 
-  // Open gatehouse tile: stay on battlements if entering from walls or stairs;
+  // Open gatehouse tile: stay on battlements if entering from walls or stairs,
+  // or if climbing internal turret stairs toward an elevated wall/tower/garrison target;
   // stay on ground (0) if passing through the open gateway archway.
   if (building.type === 'gatehouse') {
-    if (unit.wallHeight > 0 || isTileStairs(state, prevTx, prevTy)) {
+    const nextWp = unit.path[unit.pathIndex];
+    const nextIsElevatedOnly =
+      nextWp !== undefined &&
+      isTileElevatedWalkable(state, nextWp.x, nextWp.y) &&
+      !isTileWalkable(state, nextWp.x, nextWp.y);
+    const garrisoningHere =
+      unit.pathIndex >= unit.path.length && unit.preferElevated === true;
+    if (
+      unit.wallHeight > 0 ||
+      isTileStairs(state, prevTx, prevTy) ||
+      nextIsElevatedOnly ||
+      garrisoningHere
+    ) {
       unit.wallHeight = tileHeight;
     } else {
       unit.wallHeight = 0;
@@ -952,7 +1100,12 @@ function updateProjectiles(state: SimState, dt: number): void {
     // Gently track live unit target for arrows so they reliably strike moving skirmishers.
     const liveTarget =
       proj.targetUnitId !== null ? unitById.get(proj.targetUnitId) ?? null : null;
-    if (proj.kind === 'arrow' && liveTarget && liveTarget.hp > 0 && liveTarget.state !== 'dead') {
+    if (
+      (proj.kind === 'arrow' || proj.kind === 'bolt') &&
+      liveTarget &&
+      liveTarget.hp > 0 &&
+      liveTarget.state !== 'dead'
+    ) {
       proj.targetX = liveTarget.x;
       proj.targetY = liveTarget.y;
       proj.targetZ = liveTarget.wallHeight * 0.85 + 0.25;
@@ -1050,9 +1203,10 @@ function stepAttackBuilding(
       } else if (def.isRanged) {
         const startZ = unit.wallHeight * 0.85 + 0.35;
         const dist = Math.hypot(center.x - unit.x, center.y - unit.y);
+        const isBolt = unit.type === 'crossbowman';
         state.projectiles.push({
           id: state.nextEntityId++,
-          kind: 'arrow',
+          kind: isBolt ? 'bolt' : 'arrow',
           faction: unit.faction,
           sourceUnitId: unit.id,
           targetUnitId: null,
@@ -1067,8 +1221,8 @@ function stepAttackBuilding(
           y: unit.y,
           z: startZ,
           progress: 0,
-          duration: Math.max(0.22, dist / 14),
-          arcHeight: 1.4 + dist * 0.16,
+          duration: isBolt ? Math.max(0.16, dist / 20) : Math.max(0.22, dist / 14),
+          arcHeight: isBolt ? 0.45 + dist * 0.06 : 1.4 + dist * 0.16,
           damage: def.attackDamage,
         });
         emitAudioEvent(state, 'bow_twang');
@@ -1501,9 +1655,10 @@ export function tickCombat(state: SimState, dt: number): void {
         } else if (def.isRanged) {
           const startZ = unit.wallHeight * 0.85 + 0.35;
           const targetZ = target.wallHeight * 0.85 + 0.25;
+          const isBolt = unit.type === 'crossbowman';
           state.projectiles.push({
             id: state.nextEntityId++,
-            kind: 'arrow',
+            kind: isBolt ? 'bolt' : 'arrow',
             faction: unit.faction,
             sourceUnitId: unit.id,
             targetUnitId: target.id,
@@ -1518,8 +1673,8 @@ export function tickCombat(state: SimState, dt: number): void {
             y: unit.y,
             z: startZ,
             progress: 0,
-            duration: Math.max(0.22, dist / 14),
-            arcHeight: 1.4 + dist * 0.16,
+            duration: isBolt ? Math.max(0.16, dist / 20) : Math.max(0.22, dist / 14),
+            arcHeight: isBolt ? 0.45 + dist * 0.06 : 1.4 + dist * 0.16,
             damage: def.attackDamage,
           });
           emitAudioEvent(state, 'bow_twang');

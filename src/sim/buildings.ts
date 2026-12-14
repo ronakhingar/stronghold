@@ -6,6 +6,7 @@ import type {
   BuildingDef,
   BuildingOrientation,
   BuildingType,
+  CastleAnimal,
   CollapsedBlueprint,
   Direction8,
   MapData,
@@ -1279,7 +1280,117 @@ export function initializeCastleCore(map: MapData): SimState {
     bows: 4,
     spears: 4,
     swords: 2,
+    crossbows: 3,
+    pikes: 2,
+    maces: 2,
   };
+
+  const isAnimalSpawnClear = (tx: number, ty: number): boolean => {
+    const tile = getTile(map, tx, ty);
+    if (!tile || !tile.passable) return false;
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
+      if (b.type === 'stockpile') continue;
+      if (tx >= b.x && tx < b.x + b.width && ty >= b.y && ty < b.y + b.height) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const findClearNear = (cx: number, cy: number, candidates: ReadonlyArray<readonly [number, number]>): TileCoord => {
+    for (let i = 0; i < candidates.length; i++) {
+      const tx = cx + candidates[i][0];
+      const ty = cy + candidates[i][1];
+      if (isAnimalSpawnClear(tx, ty)) {
+        return { x: tx, y: ty };
+      }
+    }
+    return { x: cx, y: cy };
+  };
+
+  const animals: CastleAnimal[] = [];
+  const createAnimal = (kind: CastleAnimal['kind'], pos: TileCoord, phase: number): CastleAnimal => ({
+    id: nextEntityId++,
+    kind,
+    x: pos.x,
+    y: pos.y,
+    direction: 'S',
+    targetX: pos.x,
+    targetY: pos.y,
+    animTimer: phase,
+    pauseTimer: 0.4 + phase * 0.5,
+  });
+
+  // 2 friendly Castle Hounds near the Keep / Campfire
+  const hound1 = findClearNear(keepSite.x, keepSite.y, [
+    [1, 2],
+    [2, 2],
+    [-1, 2],
+    [2, 1],
+  ]);
+  const hound2 = findClearNear(campfire.x, campfire.y, [
+    [1, 1],
+    [-1, 1],
+    [0, 2],
+    [2, 0],
+  ]);
+  animals.push(createAnimal('hound', hound1, 0.1));
+  animals.push(createAnimal('hound', hound2, 0.7));
+
+  // 2 grazing Sheep near the Granary
+  const sheep1 = findClearNear(granary.x, granary.y, [
+    [2, 1],
+    [2, 0],
+    [-1, 1],
+    [0, 2],
+  ]);
+  const sheep2 = findClearNear(granary.x, granary.y, [
+    [1, 2],
+    [-1, 0],
+    [2, 2],
+    [0, -1],
+  ]);
+  animals.push(createAnimal('sheep', sheep1, 0.3));
+  animals.push(createAnimal('sheep', sheep2, 1.1));
+
+  // 4 wild Valley Deer near forest edges (with fallback for flat test maps)
+  const deerCoords: TileCoord[] = [];
+  for (let ty = 3; ty < map.height - 3 && deerCoords.length < 4; ty += 2) {
+    for (let tx = 3; tx < map.width - 3 && deerCoords.length < 4; tx += 2) {
+      if (!isAnimalSpawnClear(tx, ty)) continue;
+      if (Math.hypot(tx - keepSite.x, ty - keepSite.y) < 8) continue;
+      if (deerCoords.some((d) => Math.hypot(d.x - tx, d.y - ty) < 6)) continue;
+
+      const t = getTile(map, tx, ty);
+      const nearForest =
+        t?.terrain === 'forest' ||
+        getTile(map, tx + 1, ty)?.terrain === 'forest' ||
+        getTile(map, tx - 1, ty)?.terrain === 'forest' ||
+        getTile(map, tx, ty + 1)?.terrain === 'forest' ||
+        getTile(map, tx, ty - 1)?.terrain === 'forest';
+      if (nearForest) {
+        deerCoords.push({ x: tx, y: ty });
+      }
+    }
+  }
+  const deerFallbacks: ReadonlyArray<readonly [number, number]> = [
+    [4, 4],
+    [map.width - 5, 4],
+    [4, map.height - 5],
+    [map.width - 5, map.height - 5],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const pos =
+      deerCoords[i] ??
+      findClearNear(deerFallbacks[i][0], deerFallbacks[i][1], [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+      ]);
+    animals.push(createAnimal('deer', pos, i * 0.45));
+  }
 
   return {
     tick: 0,
@@ -1290,6 +1401,7 @@ export function initializeCastleCore(map: MapData): SimState {
     buildings,
     peasants,
     units: [lord],
+    animals,
     projectiles: [],
     effects: [],
     campfire,

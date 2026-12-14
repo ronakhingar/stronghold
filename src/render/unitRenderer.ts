@@ -6,8 +6,8 @@ import {
   getUnitSpriteHeight,
 } from './characterArtwork';
 
-/** Vertical pixel lift per unit of fortification wallHeight (matches stone_wall z=24, tower z=48). */
-export const UNIT_WALL_ELEVATION_PX = 24;
+/** Vertical pixel lift per unit of fortification wallHeight (matches stone_wall z=30, square_tower z=60, great_tower z=90). */
+export const UNIT_WALL_ELEVATION_PX = 30;
 
 interface UnitPalette {
   armorLight: string;
@@ -51,6 +51,19 @@ const PALETTES: Record<UnitFaction, Record<UnitType, UnitPalette>> = {
       capeShade: '#243f20',
       boots: '#3a2b1c',
     },
+    crossbowman: {
+      armorLight: '#8e9aa6',
+      armorDark: '#55606b',
+      tunicLight: '#355a85',
+      tunicDark: '#233d5c',
+      accent: '#d9b54e',
+      trim: '#7d8790',
+      shieldBg: '#2e4e73',
+      shieldStripe: '#d9b54e',
+      cape: '#284566',
+      capeShade: '#192d45',
+      boots: '#30251a',
+    },
     spearman: {
       armorLight: '#adb7c0',
       armorDark: '#6e7882',
@@ -63,6 +76,32 @@ const PALETTES: Record<UnitFaction, Record<UnitType, UnitPalette>> = {
       cape: '#2d4d70',
       capeShade: '#1d344d',
       boots: '#35291e',
+    },
+    pikeman: {
+      armorLight: '#c4cdd6',
+      armorDark: '#747f8a',
+      tunicLight: '#2f5382',
+      tunicDark: '#1d3759',
+      accent: '#e8c454',
+      trim: '#9aa4ae',
+      shieldBg: '#2c4c75',
+      shieldStripe: '#e8c454',
+      cape: '#244166',
+      capeShade: '#162942',
+      boots: '#2b2d32',
+    },
+    maceman: {
+      armorLight: '#7a756f',
+      armorDark: '#47433f',
+      tunicLight: '#6b472c',
+      tunicDark: '#472d1b',
+      accent: '#d4a34a',
+      trim: '#8f8880',
+      shieldBg: '#5c3c24',
+      shieldStripe: '#d4a34a',
+      cape: '#4d321e',
+      capeShade: '#301e11',
+      boots: '#2b221a',
     },
     swordsman: {
       armorLight: '#ced7df',
@@ -131,6 +170,19 @@ const PALETTES: Record<UnitFaction, Record<UnitType, UnitPalette>> = {
       capeShade: '#2e0d0c',
       boots: '#241b17',
     },
+    crossbowman: {
+      armorLight: '#5c585e',
+      armorDark: '#302d33',
+      tunicLight: '#7d1e1c',
+      tunicDark: '#4c1110',
+      accent: '#cf4238',
+      trim: '#4c484e',
+      shieldBg: '#2b2528',
+      shieldStripe: '#b8231e',
+      cape: '#541212',
+      capeShade: '#300909',
+      boots: '#1e1918',
+    },
     spearman: {
       armorLight: '#666266',
       armorDark: '#3b383b',
@@ -143,6 +195,32 @@ const PALETTES: Record<UnitFaction, Record<UnitType, UnitPalette>> = {
       cape: '#591412',
       capeShade: '#380b0a',
       boots: '#211c1b',
+    },
+    pikeman: {
+      armorLight: '#6e6a72',
+      armorDark: '#3a373d',
+      tunicLight: '#8f1b1b',
+      tunicDark: '#560f0f',
+      accent: '#d6473a',
+      trim: '#56525a',
+      shieldBg: '#242024',
+      shieldStripe: '#c42922',
+      cape: '#5e1111',
+      capeShade: '#380909',
+      boots: '#1c181a',
+    },
+    maceman: {
+      armorLight: '#544e52',
+      armorDark: '#2b272a',
+      tunicLight: '#781d18',
+      tunicDark: '#47100d',
+      accent: '#c94336',
+      trim: '#474245',
+      shieldBg: '#291f1d',
+      shieldStripe: '#b0241e',
+      cape: '#4f1210',
+      capeShade: '#2e0908',
+      boots: '#1c1614',
     },
     swordsman: {
       armorLight: '#605c62',
@@ -809,17 +887,19 @@ function drawUnitHeadgear(
       break;
     }
 
-    case 'archer': {
-      // Pointed medieval archer hood
-      ctx.fillStyle = palette.tunicDark;
+    case 'archer':
+    case 'crossbowman': {
+      // Pointed medieval archer hood (or iron skullcap for crossbowman)
+      ctx.fillStyle = unit.type === 'crossbowman' ? palette.armorDark : palette.tunicDark;
       ctx.fillRect(-4, headY - 4, 8, isFacingBack ? 6 : 3);
-      ctx.fillStyle = palette.tunicLight;
+      ctx.fillStyle = unit.type === 'crossbowman' ? palette.armorLight : palette.tunicLight;
       ctx.fillRect(-3, headY - 5, 6, 2);
       ctx.fillRect(-4, headY - 3, 2, 4);
       break;
     }
 
-    case 'spearman': {
+    case 'spearman':
+    case 'pikeman': {
       // Wide-brimmed iron kettle helmet
       ctx.fillStyle = '#202428';
       ctx.fillRect(-6, headY - 2, 12, 2);
@@ -832,6 +912,7 @@ function drawUnitHeadgear(
       break;
     }
 
+    case 'maceman':
     case 'swordsman': {
       // Enclosed knight steel great-helm with visor slit & crest ridge
       ctx.fillStyle = '#1b1e22';
@@ -1080,6 +1161,44 @@ function drawUnitSprite(
     ctx.drawImage(drawTarget, destX, destY, destW, destH);
   }
 
+  // Gleaming spiked steel morningstar mace overlay for maceman
+  if (unit.type === 'maceman') {
+    const swing =
+      unit.state === 'attacking'
+        ? Math.sin(pose.attackProgress * Math.PI) * 0.95 - 0.35
+        : Math.sin(t * 2.6) * 0.08 - 0.18;
+    ctx.save();
+    ctx.translate(drawW * 0.26, -drawH * 0.44);
+    ctx.rotate(swing);
+    // Dark oak haft
+    ctx.strokeStyle = '#3b2615';
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.lineTo(0, -10);
+    ctx.stroke();
+    // Spiked steel morningstar head
+    ctx.fillStyle = '#24282e';
+    ctx.beginPath();
+    ctx.arc(0, -11.5, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#bcc6d0';
+    ctx.beginPath();
+    ctx.arc(-0.4, -12, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Sharp steel spikes
+    ctx.strokeStyle = '#e8f0f8';
+    ctx.lineWidth = 1.1;
+    for (let a = 0; a < 6; a++) {
+      const ang = (a * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * 2.5, -11.5 + Math.sin(ang) * 2.5);
+      ctx.lineTo(Math.cos(ang) * 5.2, -11.5 + Math.sin(ang) * 5.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   ctx.restore();
 
   // 4. Crisp miniature HP bar above damaged or selected units
@@ -1325,9 +1444,9 @@ export function drawUnit(
   ctx.restore();
 
   // 6. Weapons & shields with attack animations
-  if (unit.type === 'archer') {
+  if (unit.type === 'archer' || unit.type === 'crossbowman') {
     drawArcherEquipment(ctx, unit, pose.attackProgress, pose.isFacingBack);
-  } else if (unit.type === 'spearman') {
+  } else if (unit.type === 'spearman' || unit.type === 'pikeman') {
     drawSpearmanEquipment(ctx, unit, pose.attackProgress);
   } else {
     drawSwordsmanEquipment(ctx, unit, palette, pose.attackProgress, isLord);
