@@ -615,7 +615,12 @@ export class IsoRenderer {
         y: interp.y,
         animTimer: interp.animTimer,
       };
-      const visualWallHeight = getUnitVisualWallHeight(interpUnit, state);
+      const rawWallHeight = getUnitVisualWallHeight(interpUnit, state);
+      const visualWallHeight = this.mapVisualWallHeightToSpriteDeck(
+        interpUnit,
+        rawWallHeight,
+        state,
+      );
       const viewUnit =
         rot === 0 ? interpUnit : { ...interpUnit, direction: rotateDirection8(unit.direction, rot) };
       renderQueue.push({
@@ -720,16 +725,10 @@ export class IsoRenderer {
               hoveredBuilding.type === 'great_tower' ||
               hoveredBuilding.type === 'stone_stairs')
           ) {
-            const defaultWallHeight =
-              hoveredBuilding.type === 'great_tower'
-                ? 3
-                : hoveredBuilding.type === 'square_tower'
-                  ? 2
-                  : 1;
             const zPx =
               hoveredBuilding.type === 'stone_stairs'
                 ? UNIT_WALL_ELEVATION_PX * 0.5
-                : (hoveredBuilding.wallHeight ?? defaultWallHeight) * UNIT_WALL_ELEVATION_PX;
+                : this.getBuildingDeckScale(hoveredBuilding.type) * UNIT_WALL_ELEVATION_PX;
             this.drawElevatedParapetHover(
               ctx,
               center.x,
@@ -2593,6 +2592,39 @@ export class IsoRenderer {
     }
 
     ctx.restore();
+  }
+
+  private getBuildingDeckScale(type: Building['type']): number {
+    switch (type) {
+      case 'great_tower':
+        return 4.13; // ~124px rooftop deck on great-tower-art.png
+      case 'square_tower':
+        return 2.8; // ~84px rooftop deck on square-tower-art.png
+      case 'gatehouse':
+        return 1.87; // ~56px parapet bridge deck on gatehouse-ew/ns-art.png
+      case 'stone_wall':
+      default:
+        return 1.0; // 30px curtain wall parapet
+    }
+  }
+
+  private mapVisualWallHeightToSpriteDeck(
+    unit: Readonly<SimState['units'][number]>,
+    rawWallHeight: number,
+    state: Readonly<SimState>,
+  ): number {
+    if (rawWallHeight <= 0) return 0;
+    const tx = Math.round(unit.x);
+    const ty = Math.round(unit.y);
+    const b = state.buildings.find(
+      (bld) => tx >= bld.x && tx < bld.x + bld.width && ty >= bld.y && ty < bld.y + bld.height,
+    );
+    if (!b || b.type === 'stone_stairs') {
+      return rawWallHeight;
+    }
+    const baseLogical = b.wallHeight ?? (b.type === 'great_tower' ? 3 : b.type === 'square_tower' ? 2 : 1);
+    if (baseLogical <= 0) return rawWallHeight;
+    return rawWallHeight * (this.getBuildingDeckScale(b.type) / baseLogical);
   }
 
   private drawElevatedParapetHover(
