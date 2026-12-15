@@ -334,6 +334,7 @@ export class ContextPopover {
       b.gateManualLock ? 1 : 0,
       b.gateAutoClosed ? 1 : 0,
       b.orientation ?? 'ew',
+      b.trapCharges ?? 3,
       idle,
       state.resources.wood,
       state.resources.stone,
@@ -436,6 +437,19 @@ export class ContextPopover {
         })
         .join('');
       actions.push(`<div class="ik-ctx-recruit-grid">${recruitBtns}</div>`);
+    } else if (b.type === 'kill_pit') {
+      const charges = b.trapCharges ?? 3;
+      actions.push(`
+        <div class="ik-ctx-row">
+          <span class="ik-ctx-chip${charges <= 0 ? ' sealed' : ''}">⚔ Trap Charges: ${charges}/3</span>
+        </div>
+      `);
+    } else if (b.type === 'brazier') {
+      actions.push(`
+        <div class="ik-ctx-row">
+          <span class="ik-ctx-chip">🔥 Fire Arrows: 3.5 Tiles (+5 Dmg)</span>
+        </div>
+      `);
     }
 
     if (!CORE_NON_DEMOLISHABLE.has(b.type)) {

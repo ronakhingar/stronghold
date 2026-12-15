@@ -1031,12 +1031,85 @@ export class IsoRenderer {
         }
         break;
       }
+
+      case 'brazier': {
+        this.drawBrazierFlames(ctx, bx, by, building.id);
+        break;
+      }
     }
 
     // Structural damage cracks, siege fire tongues, and compact HP bar when damaged
     if (building.hp < building.maxHp && building.maxHp > 0) {
       this.drawBuildingDamageOverlay(ctx, bx, by, building, sprite.anchorY);
     }
+  }
+
+  private drawBrazierFlames(
+    ctx: CanvasRenderingContext2D,
+    bx: number,
+    by: number,
+    buildingId: number,
+  ): void {
+    const t = this.animTime * 9.5 + buildingId * 1.73;
+    const fx = bx;
+    const fy = by - 16.5;
+
+    ctx.save();
+
+    // Warm radial glow pool around & above the wrought-iron cauldron
+    const pulse = 0.88 + 0.12 * Math.sin(t * 1.3);
+    const glowRadius = 28 * pulse;
+    const grad = ctx.createRadialGradient(fx, fy - 4, 2, fx, fy - 4, glowRadius);
+    grad.addColorStop(0, 'rgba(255, 200, 82, 0.42)');
+    grad.addColorStop(0.45, 'rgba(255, 114, 26, 0.24)');
+    grad.addColorStop(1, 'rgba(255, 72, 10, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(fx, fy - 4, glowRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Three flickering orange-gold fire tongues swaying from the coal bed
+    const tongues = [
+      { ox: -4.2, w: 4.5, h: 11 + Math.sin(t * 1.7) * 2.5, sway: Math.cos(t * 1.3) * 1.8 },
+      { ox: 0.2, w: 5.5, h: 14.5 + Math.cos(t * 1.9) * 3.0, sway: Math.sin(t * 1.5) * 2.1 },
+      { ox: 4.2, w: 4.2, h: 10.5 + Math.sin(t * 2.1 + 1.2) * 2.2, sway: Math.cos(t * 1.6 + 0.7) * 1.7 },
+    ];
+
+    for (const tg of tongues) {
+      const baseX = fx + tg.ox;
+      const tipX = baseX + tg.sway;
+      const tipY = fy - tg.h;
+
+      // Outer crimson-orange flame tongue
+      ctx.fillStyle = 'rgba(235, 78, 18, 0.88)';
+      ctx.beginPath();
+      ctx.moveTo(baseX - tg.w * 0.55, fy);
+      ctx.quadraticCurveTo(baseX - tg.w * 0.35, fy - tg.h * 0.55, tipX, tipY);
+      ctx.quadraticCurveTo(baseX + tg.w * 0.35, fy - tg.h * 0.55, baseX + tg.w * 0.55, fy);
+      ctx.closePath();
+      ctx.fill();
+
+      // Inner bright gold flame core
+      ctx.fillStyle = 'rgba(255, 204, 68, 0.94)';
+      ctx.beginPath();
+      ctx.moveTo(baseX - tg.w * 0.28, fy - 0.5);
+      ctx.quadraticCurveTo(baseX - tg.w * 0.14, fy - tg.h * 0.45, tipX * 0.92 + baseX * 0.08, tipY + tg.h * 0.28);
+      ctx.quadraticCurveTo(baseX + tg.w * 0.14, fy - tg.h * 0.45, baseX + tg.w * 0.28, fy - 0.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Rising incandescent ember sparks
+    for (let i = 0; i < 3; i++) {
+      const sparkPhase = (this.animTime * 1.4 + buildingId * 0.37 + i * 0.33) % 1;
+      const sx = fx + Math.sin(t * 0.8 + i * 2.4) * 5.5;
+      const sy = fy - 8 - sparkPhase * 15;
+      const alpha = (1 - sparkPhase) * 0.9;
+      ctx.fillStyle = `rgba(255, 224, 118, ${alpha.toFixed(2)})`;
+      ctx.fillRect(Math.round(sx), Math.round(sy), 1.6, 1.6);
+    }
+
+    ctx.restore();
   }
 
   private drawGatehouseChainGlints(
@@ -1811,14 +1884,36 @@ export class IsoRenderer {
         ctx.translate(sx, sy);
         ctx.rotate(angle);
 
-        // Subtle wind trail streak behind arrow
-        ctx.strokeStyle =
-          p.faction === 'player' ? 'rgba(246, 238, 212, 0.28)' : 'rgba(235, 104, 92, 0.28)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(-14, 0);
-        ctx.lineTo(-6, 0);
-        ctx.stroke();
+        // Subtle wind trail streak behind arrow (fiery orange-gold when flaming)
+        if (p.isFlaming) {
+          const trailGrad = ctx.createLinearGradient(-20, 0, 4, 0);
+          trailGrad.addColorStop(0, 'rgba(255, 92, 18, 0)');
+          trailGrad.addColorStop(0.5, 'rgba(255, 138, 32, 0.55)');
+          trailGrad.addColorStop(1, 'rgba(255, 214, 96, 0.85)');
+          ctx.strokeStyle = trailGrad;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(-20, 0);
+          ctx.lineTo(4, 0);
+          ctx.stroke();
+
+          // Trailing ember sparks along flight vector
+          const flicker = Math.sin(this.animTime * 28 + p.id * 1.9);
+          ctx.fillStyle = 'rgba(255, 168, 48, 0.9)';
+          ctx.fillRect(-11, flicker * 1.6 - 0.8, 2.2, 1.6);
+          ctx.fillStyle = 'rgba(255, 224, 118, 0.85)';
+          ctx.fillRect(-16, -flicker * 1.8 - 0.7, 1.8, 1.4);
+          ctx.fillStyle = 'rgba(255, 96, 24, 0.75)';
+          ctx.fillRect(-21, flicker * 1.2 - 0.6, 1.5, 1.2);
+        } else {
+          ctx.strokeStyle =
+            p.faction === 'player' ? 'rgba(246, 238, 212, 0.28)' : 'rgba(235, 104, 92, 0.28)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-14, 0);
+          ctx.lineTo(-6, 0);
+          ctx.stroke();
+        }
 
         // Dark contrast casing + wooden arrow shaft
         ctx.strokeStyle = '#24180d';
@@ -1828,21 +1923,48 @@ export class IsoRenderer {
         ctx.lineTo(6, 0);
         ctx.stroke();
 
-        ctx.strokeStyle = '#c8a265';
+        ctx.strokeStyle = p.isFlaming ? '#e39a48' : '#c8a265';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(-6, 0);
         ctx.lineTo(5, 0);
         ctx.stroke();
 
-        // Gleaming steel arrowhead
-        ctx.fillStyle = '#e5edf4';
-        ctx.beginPath();
-        ctx.moveTo(4.5, -1.8);
-        ctx.lineTo(8.5, 0);
-        ctx.lineTo(4.5, 1.8);
-        ctx.closePath();
-        ctx.fill();
+        // Gleaming steel arrowhead (or glowing fiery orange-gold flame head)
+        if (p.isFlaming) {
+          const glow = ctx.createRadialGradient(7.2, 0, 1, 7.2, 0, 8.5);
+          glow.addColorStop(0, 'rgba(255, 242, 168, 0.95)');
+          glow.addColorStop(0.45, 'rgba(255, 140, 28, 0.75)');
+          glow.addColorStop(1, 'rgba(255, 72, 12, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(7.2, 0, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ff6a18';
+          ctx.beginPath();
+          ctx.moveTo(2.5, -2.6);
+          ctx.lineTo(10.5, 0);
+          ctx.lineTo(2.5, 2.6);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#ffdf73';
+          ctx.beginPath();
+          ctx.moveTo(4.2, -1.4);
+          ctx.lineTo(8.8, 0);
+          ctx.lineTo(4.2, 1.4);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.fillStyle = '#e5edf4';
+          ctx.beginPath();
+          ctx.moveTo(4.5, -1.8);
+          ctx.lineTo(8.5, 0);
+          ctx.lineTo(4.5, 1.8);
+          ctx.closePath();
+          ctx.fill();
+        }
 
         // Feathered fletching (crisp white for player, blood crimson for enemy)
         ctx.fillStyle = p.faction === 'player' ? '#f7f2e4' : '#e0423a';

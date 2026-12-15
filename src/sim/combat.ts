@@ -178,6 +178,11 @@ const RAM_UNIT_DAMAGE = 14;
 const CATAPULT_SPLASH_RADIUS = 1.5;
 const KEEP_MIN_HP = 50;
 const COLLAPSE_FALL_DAMAGE = 15;
+const BRAZIER_FLAME_RADIUS = 3.5;
+const FLAMING_ARROW_BONUS = 5;
+const FLAMING_ARROW_SIEGE_BONUS = 10;
+const SPIKE_TRAP_DAMAGE = 45;
+const SPIKE_TRAP_COOLDOWN = 1.5;
 
 const FORTIFICATION_TYPES: ReadonlySet<BuildingType> = new Set<BuildingType>([
   'stone_wall',
@@ -209,6 +214,18 @@ const FORMATION_OFFSETS: ReadonlyArray<readonly [number, number]> = [
 
 export function isFortificationType(type: BuildingType): boolean {
   return FORTIFICATION_TYPES.has(type);
+}
+
+function isNearBrazier(state: SimState, ux: number, uy: number): boolean {
+  for (let i = 0; i < state.buildings.length; i++) {
+    const b = state.buildings[i];
+    if (b.type === 'brazier' && b.hp > 0) {
+      if (Math.hypot(b.x + 0.5 - ux, b.y + 0.5 - uy) <= BRAZIER_FLAME_RADIUS) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function emitCombatEffect(
@@ -1154,6 +1171,9 @@ function updateProjectiles(state: SimState, dt: number): void {
         }
 
         emitCombatEffect(state, 'arrow_stick', proj.targetX, proj.targetY, 1.1);
+        if (proj.isFlaming) {
+          emitCombatEffect(state, 'fire_flame', proj.targetX, proj.targetY, 0.7);
+        }
       }
 
       state.projectiles.splice(i, 1);
@@ -1204,6 +1224,7 @@ function stepAttackBuilding(
         const startZ = unit.wallHeight * 0.85 + 0.35;
         const dist = Math.hypot(center.x - unit.x, center.y - unit.y);
         const isBolt = unit.type === 'crossbowman';
+        const isFlaming = unit.type === 'archer' && isNearBrazier(state, unit.x, unit.y);
         state.projectiles.push({
           id: state.nextEntityId++,
           kind: isBolt ? 'bolt' : 'arrow',
@@ -1223,7 +1244,8 @@ function stepAttackBuilding(
           progress: 0,
           duration: isBolt ? Math.max(0.16, dist / 20) : Math.max(0.22, dist / 14),
           arcHeight: isBolt ? 0.45 + dist * 0.06 : 1.4 + dist * 0.16,
-          damage: def.attackDamage,
+          damage: def.attackDamage + (isFlaming ? FLAMING_ARROW_BONUS : 0),
+          ...(isFlaming ? { isFlaming: true } : {}),
         });
         emitAudioEvent(state, 'bow_twang');
       } else {
@@ -1448,6 +1470,46 @@ export function tickPeasantDefense(state: SimState, dt: number): void {
 }
 
 /**
+ * Triggers concealed Spike Traps (`kill_pit`) when live enemy units step onto them,
+ * dealing 45 piercing damage per charge (3 charges total; safe for friendly units).
+ */
+function tickSpikeTraps(state: SimState, dt: number): void {
+  for (let i = 0; i < state.units.length; i++) {
+    const unit = state.units[i];
+    if (unit.faction !== 'enemy' || unit.hp <= 0 || unit.state === 'dead') {
+      continue;
+    }
+
+    if ((unit.trapCooldown ?? 0) > 0) {
+      unit.trapCooldown = Math.max(0, (unit.trapCooldown ?? 0) - dt);
+    }
+    if ((unit.trapCooldown ?? 0) > 0) {
+      continue;
+    }
+
+    const tx = Math.round(unit.x);
+    const ty = Math.round(unit.y);
+
+    for (let bIdx = state.buildings.length - 1; bIdx >= 0; bIdx--) {
+      const b = state.buildings[bIdx];
+      if (b.type !== 'kill_pit' || b.hp <= 0 || (b.trapCharges ?? 0) <= 0) {
+        continue;
+      }
+      if (tx >= b.x && tx < b.x + b.width && ty >= b.y && ty < b.y + b.height) {
+        unit.trapCooldown = SPIKE_TRAP_COOLDOWN;
+        b.trapCharges = (b.trapCharges ?? 0) - 1;
+        applyDamageToUnit(state, unit, SPIKE_TRAP_DAMAGE, true);
+        emitAudioEvent(state, 'sword_clash');
+        if (b.trapCharges <= 0) {
+          state.buildings.splice(bIdx, 1);
+        }
+        break;
+      }
+    }
+  }
+}
+
+/**
  * Advances unit movement, elevation transitions, siege AI, structural breaching,
  * melee/ranged/boulder combat, and death cleanup by one fixed step `dt`.
  */
@@ -1656,6 +1718,13 @@ export function tickCombat(state: SimState, dt: number): void {
           const startZ = unit.wallHeight * 0.85 + 0.35;
           const targetZ = target.wallHeight * 0.85 + 0.25;
           const isBolt = unit.type === 'crossbowman';
+          const isFlaming = unit.type === 'archer' && isNearBrazier(state, unit.x, unit.y);
+          const isSiegeTarget = target.type === 'battering_ram' || target.type === 'catapult';
+          const flameBonus = isFlaming
+            ? isSiegeTarget
+              ? FLAMING_ARROW_SIEGE_BONUS
+              : FLAMING_ARROW_BONUS
+            : 0;
           state.projectiles.push({
             id: state.nextEntityId++,
             kind: isBolt ? 'bolt' : 'arrow',
@@ -1675,7 +1744,8 @@ export function tickCombat(state: SimState, dt: number): void {
             progress: 0,
             duration: isBolt ? Math.max(0.16, dist / 20) : Math.max(0.22, dist / 14),
             arcHeight: isBolt ? 0.45 + dist * 0.06 : 1.4 + dist * 0.16,
-            damage: def.attackDamage,
+            damage: def.attackDamage + flameBonus,
+            ...(isFlaming ? { isFlaming: true } : {}),
           });
           emitAudioEvent(state, 'bow_twang');
         } else if (unit.type === 'battering_ram') {
@@ -1750,6 +1820,9 @@ export function tickCombat(state: SimState, dt: number): void {
 
   // 3. Emit subtle fire/smoke on heavily damaged buildings
   emitDamagedBuildingFires(state);
+
+  // 3a. Trigger concealed Spike Traps (`kill_pit`) for stepping enemies
+  tickSpikeTraps(state, dt);
 
   // 3b. Hunters fire arrows & workers/peasants fight back in melee against raiders
   tickPeasantDefense(state, dt);

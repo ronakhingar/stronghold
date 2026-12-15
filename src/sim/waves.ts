@@ -22,9 +22,12 @@ const VILLAIN_TAUNT_AUDIO: Record<VillainId, AudioEventKind> = {
 };
 
 /**
- * Returns the active wave definitions for the current simulation (campaign chapter or default skirmish).
+ * Returns the active wave definitions for the current simulation (advanced siege defense, campaign chapter, or default skirmish).
  */
 export function getActiveWaveDefs(state: SimState): readonly WaveDef[] {
+  if (state.siege?.siegeDefenseMode) {
+    return ADVANCED_SIEGE_WAVES;
+  }
   if (state.campaign?.active && state.campaign.chapterId !== null) {
     return getCampaignChapter(state.campaign.chapterId)?.waves ?? SIEGE_WAVES;
   }
@@ -96,6 +99,76 @@ export const SIEGE_WAVES: readonly WaveDef[] = [
   },
 ] as const;
 
+/**
+ * 5 escalating multi-flank waves for Advanced Castle Siege Defense (80×80 Grand Valley).
+ */
+export const ADVANCED_SIEGE_WAVES: readonly WaveDef[] = [
+  {
+    waveNumber: 1,
+    title: 'Vanguard Raiders',
+    announceText: 'Wave 1: Vanguard Raiders probe the outer walls from the west and north!',
+    prepSeconds: 25,
+    bountyGold: 60,
+    enemies: [
+      { type: 'spearman', count: 4, spawnSide: 'west' },
+      { type: 'crossbowman', count: 2, spawnSide: 'north' },
+    ],
+  },
+  {
+    waveNumber: 2,
+    title: 'Ram Assault',
+    announceText: 'Wave 2: A Battering Ram and Macemen charge from the north while archers flank west!',
+    prepSeconds: 40,
+    bountyGold: 90,
+    enemies: [
+      { type: 'battering_ram', count: 1, spawnSide: 'north' },
+      { type: 'maceman', count: 3, spawnSide: 'north' },
+      { type: 'archer', count: 3, spawnSide: 'west' },
+    ],
+  },
+  {
+    waveNumber: 3,
+    title: 'Twin Battering Rams',
+    announceText: 'Wave 3: Twin Battering Rams strike both flanks! Hold the outer bailey, My Lord!',
+    prepSeconds: 45,
+    bountyGold: 130,
+    enemies: [
+      { type: 'battering_ram', count: 1, spawnSide: 'west' },
+      { type: 'battering_ram', count: 1, spawnSide: 'east' },
+      { type: 'pikeman', count: 3, spawnSide: 'north' },
+      { type: 'crossbowman', count: 3, spawnSide: 'east' },
+    ],
+  },
+  {
+    waveNumber: 4,
+    title: 'Siege Bombardment',
+    announceText: 'Wave 4: Catapults open fire from the north as heavy knights storm the gates!',
+    prepSeconds: 45,
+    bountyGold: 180,
+    enemies: [
+      { type: 'catapult', count: 2, spawnSide: 'north' },
+      { type: 'swordsman', count: 4, spawnSide: 'north' },
+      { type: 'maceman', count: 4, spawnSide: 'west' },
+      { type: 'crossbowman', count: 3, spawnSide: 'east' },
+    ],
+  },
+  {
+    waveNumber: 5,
+    title: 'The Grand Assault',
+    announceText:
+      'Final Wave: The Grand Assault! Catapults, twin rams, and an army converge on the Citadel!',
+    prepSeconds: 50,
+    bountyGold: 300,
+    enemies: [
+      { type: 'catapult', count: 3, spawnSide: 'north' },
+      { type: 'battering_ram', count: 2, spawnSide: 'west' },
+      { type: 'swordsman', count: 5, spawnSide: 'north' },
+      { type: 'maceman', count: 4, spawnSide: 'east' },
+      { type: 'crossbowman', count: 5, spawnSide: 'west' },
+    ],
+  },
+] as const;
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -158,8 +231,8 @@ export function findWaveSpawnTile(
 ): TileCoord {
   const { width, height, keepSite } = state.map;
   const minBound = Math.min(2, Math.max(0, width - 1));
-  const maxX = Math.max(minBound, Math.min(45, width - 3));
-  const maxY = Math.max(minBound, Math.min(45, height - 3));
+  const maxX = Math.max(minBound, width - 3);
+  const maxY = Math.max(minBound, height - 3);
   // Keep east/west flank spawns north of the meandering southern river so enemies can march to the Keep.
   const maxNorthBankY = Math.max(minBound, Math.min(maxY, Math.floor(height * 0.62)));
 

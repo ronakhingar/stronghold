@@ -1,5 +1,8 @@
 import type { MapData, MapStats, TerrainType, Tile } from './types';
 
+export const PLAYABLE_MAP_WIDTH = 80;
+export const PLAYABLE_MAP_HEIGHT = 80;
+
 /**
  * Deterministic 32-bit PRNG (Mulberry32).
  * Produces uniform floats in [0, 1).

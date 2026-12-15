@@ -328,6 +328,34 @@ export const BUILDING_DEFS: Record<BuildingType, BuildingDef> = {
     terrainRule: 'any_buildable',
     description: 'Trains idle campfire peasants into Archers, Spearmen, and Swordsmen using gold and weapons.',
   },
+  kill_pit: {
+    type: 'kill_pit',
+    name: 'Spike Trap',
+    category: 'castle',
+    width: 1,
+    height: 1,
+    cost: { wood: 5 },
+    maxWorkers: 0,
+    housingBonus: 0,
+    buildableByPlayer: true,
+    terrainRule: 'any_buildable',
+    wallHeight: 0,
+    description: 'Concealed spike pit: deals 45 damage to enemies stepping across (3 charges; safe for friendly units).',
+  },
+  brazier: {
+    type: 'brazier',
+    name: 'Fire Brazier',
+    category: 'castle',
+    width: 1,
+    height: 1,
+    cost: { wood: 6, gold: 10 },
+    maxWorkers: 0,
+    housingBonus: 0,
+    buildableByPlayer: true,
+    terrainRule: 'any_buildable',
+    wallHeight: 0,
+    description: "Ignites nearby Archers' arrows within 3.5 tiles (+5 fire damage & scorches siege engines).",
+  },
 };
 
 const BUILDING_MAX_HP: Record<BuildingType, number> = {
@@ -354,6 +382,8 @@ const BUILDING_MAX_HP: Record<BuildingType, number> = {
   poleturner: 180,
   blacksmith: 200,
   barracks: 360,
+  kill_pit: 120,
+  brazier: 140,
 };
 
 /** 8 tidy campfire gathering offsets around the central fire tile. */
@@ -430,6 +460,8 @@ function createBuilding(
 
   if (type === 'gatehouse') {
     building.gateOpen = true;
+  } else if (type === 'kill_pit') {
+    building.trapCharges = 3;
   }
 
   return building;

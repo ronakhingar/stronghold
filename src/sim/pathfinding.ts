@@ -18,8 +18,8 @@ const NEIGHBORS: ReadonlyArray<readonly [number, number, number, boolean]> = [
 ];
 
 function isSolidBuilding(building: Building): boolean {
-  // Peasants and ground units can walk onto the Stockpile pad and through open Gatehouses.
-  if (building.type === 'stockpile') return false;
+  // Peasants and ground units can walk onto the Stockpile pad, across concealed Spike Traps, and through open Gatehouses.
+  if (building.type === 'stockpile' || building.type === 'kill_pit') return false;
   if (building.type === 'gatehouse' && building.gateOpen !== false) return false;
   return true;
 }

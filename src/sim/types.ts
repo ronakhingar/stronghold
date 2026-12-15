@@ -75,7 +75,9 @@ export type BuildingType =
   | 'fletcher'
   | 'poleturner'
   | 'blacksmith'
-  | 'barracks';
+  | 'barracks'
+  | 'kill_pit'
+  | 'brazier';
 
 export type BuildingCategory = 'core' | 'town' | 'industry' | 'food' | 'castle' | 'military';
 
@@ -120,6 +122,7 @@ export interface Building {
   gateAutoClosed?: boolean;
   wallHeight?: number;
   orientation?: BuildingOrientation;
+  trapCharges?: number;
 }
 
 export type PeasantRole =
@@ -277,6 +280,7 @@ export interface SiegeState {
   enemiesRemaining: number;
   totalEnemiesKilled: number;
   wallsBreached: number;
+  siegeDefenseMode?: boolean;
 }
 
 export type UnitFaction = 'player' | 'enemy';
@@ -319,6 +323,7 @@ export interface Unit {
   animTimer: number;
   attackAnimTimer: number;
   selected: boolean;
+  trapCooldown?: number;
 }
 
 export interface Projectile {
@@ -341,6 +346,7 @@ export interface Projectile {
   duration: number;
   arcHeight: number;
   damage: number;
+  isFlaming?: boolean;
 }
 
 export type RationLevel = 'none' | 'half' | 'full' | 'double';

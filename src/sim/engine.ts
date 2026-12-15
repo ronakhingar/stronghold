@@ -38,7 +38,7 @@ import {
   type RecruitableUnitType,
 } from './combat';
 import { ageVisualEffects, tickEconomy } from './economy';
-import { generateValleyMap } from './map';
+import { generateValleyMap, PLAYABLE_MAP_HEIGHT, PLAYABLE_MAP_WIDTH } from './map';
 import { isTileWalkable } from './pathfinding';
 import { pushScribeAlert, refreshPopularityMetrics, tickPopularity } from './popularity';
 import type {
@@ -59,7 +59,7 @@ import type {
   Unit,
   UnitType,
 } from './types';
-import { launchNextWave, tickWaves } from './waves';
+import { ADVANCED_SIEGE_WAVES, launchNextWave, tickWaves } from './waves';
 
 export const TICK_RATE = 20;
 export const FIXED_DT = 1 / TICK_RATE;
@@ -257,7 +257,7 @@ export class GameEngine {
       return null;
     }
 
-    const map = generateValleyMap(48, 48, chapter.mapSeed);
+    const map = generateValleyMap(PLAYABLE_MAP_WIDTH, PLAYABLE_MAP_HEIGHT, chapter.mapSeed);
     this.state = initializeCastleCore(map);
     this.state.resources = {
       ...this.state.resources,
@@ -291,7 +291,7 @@ export class GameEngine {
    * Resets the simulation to default 5-wave Skirmish mode.
    */
   public startSkirmish(seed = 1066): void {
-    const freshMap = generateValleyMap(48, 48, seed);
+    const freshMap = generateValleyMap(PLAYABLE_MAP_WIDTH, PLAYABLE_MAP_HEIGHT, seed);
     this.state = initializeCastleCore(freshMap);
     this.state.speed = 1;
     this.lastActiveSpeed = 1;
@@ -299,20 +299,20 @@ export class GameEngine {
   }
 
   /**
-   * Starts "Castle Siege Warfare" mode: a full pre-built fortified stone castle
-   * with towers, gatehouses, battlements, garrisoned archers/crossbowmen,
-   * courtyard infantry, and a 25-second prep countdown before Wave 1.
+   * Starts "Castle Siege Warfare" mode on an 80×80 Grand Valley: a double-ring concentric
+   * medieval fortress with Great Lookout Tower, 4 Corner Square Towers, Inner & Outer Gatehouses,
+   * Fire Braziers, concealed Spike Traps, 20 garrisoned troops + The Lord, and ADVANCED_SIEGE_WAVES.
    */
   public startSiegeDefense(seed = 1066): void {
-    const freshMap = generateValleyMap(48, 48, seed);
+    const freshMap = generateValleyMap(PLAYABLE_MAP_WIDTH, PLAYABLE_MAP_HEIGHT, seed);
     this.state = initializeCastleCore(freshMap);
 
     // Grant temporary construction budget so pre-built castle placement never fails
     this.state.resources = {
       ...this.state.resources,
-      wood: 5000,
-      stone: 5000,
-      gold: 5000,
+      wood: 8000,
+      stone: 8000,
+      gold: 8000,
     };
 
     const kx = freshMap.keepSite.x;
@@ -341,27 +341,58 @@ export class GameEngine {
       return undefined;
     };
 
-    // Inner courtyard support structures
-    tryPlace('armoury', kx + 3, ky - 5);
-    tryPlace('barracks', kx - 6, ky - 5);
-    tryPlace('hovel', kx - 4, ky - 2);
-    tryPlace('hovel', kx + 3, ky + 3);
+    // --- 1. Inner Citadel around Keep (40, 40) ---
+    tryPlace('armoury', kx - 5, ky - 3);
+    tryPlace('barracks', kx - 6, ky - 6);
+    tryPlace('hovel', kx - 2, ky - 5);
+    tryPlace('hovel', kx + 2, ky + 3);
+    tryPlace('fletcher', kx - 5, ky + 4);
+    tryPlace('poleturner', kx + 4, ky - 1);
+    tryPlace('blacksmith', kx + 4, ky + 2);
 
-    // Fortified stone perimeter: Great Tower, Corner Square Towers, Gatehouses, Stairs & Curtain Walls
-    const greatTower = tryPlace('great_tower', kx - 8, ky - 8);
-    const swTower = tryPlace('square_tower', kx - 8, ky + 5);
-    const seTower = tryPlace('square_tower', kx + 6, ky + 5);
-    const southGate = tryPlace('gatehouse', kx - 1, ky + 5, 'ew');
-    const eastGate = tryPlace('gatehouse', kx + 6, ky - 1, 'ns');
+    const greatTower = tryPlace('great_tower', kx - 1, ky - 8);
+    const innerGate = tryPlace('gatehouse', kx - 1, ky + 5, 'ew');
     tryPlace('stone_stairs', kx - 2, ky + 5, 'ew');
-    tryPlace('stone_stairs', kx + 5, ky + 1, 'ns');
 
-    placeWallLineOnState(this.state, kx - 6, ky + 6, kx - 2, ky + 6);
-    placeWallLineOnState(this.state, kx + 1, ky + 6, kx + 5, ky + 6);
-    placeWallLineOnState(this.state, kx + 7, ky + 1, kx + 7, ky + 4);
-    placeWallLineOnState(this.state, kx + 7, ky - 6, kx + 7, ky - 2);
-    placeWallLineOnState(this.state, kx - 5, ky - 7, kx + 7, ky - 7);
-    placeWallLineOnState(this.state, kx - 8, ky - 5, kx - 8, ky + 4);
+    // Inner stone curtain walls
+    placeWallLineOnState(this.state, kx - 7, ky - 6, kx - 7, ky + 5);
+    placeWallLineOnState(this.state, kx + 6, ky - 6, kx + 6, ky + 5);
+    placeWallLineOnState(this.state, kx - 7, ky - 7, kx - 2, ky - 7);
+    placeWallLineOnState(this.state, kx + 2, ky - 7, kx + 6, ky - 7);
+    placeWallLineOnState(this.state, kx - 7, ky + 6, kx - 3, ky + 6);
+    placeWallLineOnState(this.state, kx + 1, ky + 6, kx + 6, ky + 6);
+
+    // --- 2. Outer Bailey Perimeter (x: 28..52, y: 29..50) ---
+    const nwTower = tryPlace('square_tower', 28, 29);
+    const neTower = tryPlace('square_tower', 50, 29);
+    const swTower = tryPlace('square_tower', 28, 49);
+    const seTower = tryPlace('square_tower', 50, 49);
+    const southOuterGate = tryPlace('gatehouse', 39, 49, 'ew');
+    const eastOuterGate = tryPlace('gatehouse', 50, 39, 'ns');
+    tryPlace('stone_stairs', 38, 49, 'ew');
+    tryPlace('stone_stairs', 49, 41, 'ns');
+
+    // Continuous outer stone wall ring
+    placeWallLineOnState(this.state, 30, 29, 49, 29);
+    placeWallLineOnState(this.state, 28, 31, 28, 48);
+    placeWallLineOnState(this.state, 30, 50, 37, 50);
+    placeWallLineOnState(this.state, 41, 50, 49, 50);
+    placeWallLineOnState(this.state, 51, 31, 51, 38);
+    placeWallLineOnState(this.state, 51, 41, 51, 48);
+
+    // 4 Fire Braziers flanking towers & gatehouses to grant Flaming Arrows
+    tryPlace('brazier', 30, 31);
+    tryPlace('brazier', 49, 31);
+    tryPlace('brazier', 30, 48);
+    tryPlace('brazier', 49, 48);
+
+    // 6 Spike Traps guarding the outer approaches
+    tryPlace('kill_pit', 39, 27);
+    tryPlace('kill_pit', 40, 27);
+    tryPlace('kill_pit', 26, 39);
+    tryPlace('kill_pit', 26, 40);
+    tryPlace('kill_pit', 53, 39);
+    tryPlace('kill_pit', 53, 40);
 
     // Apply generous Siege Defense treasury after castle construction
     this.state.resources = {
@@ -380,15 +411,23 @@ export class GameEngine {
       maces: 6,
     };
 
-    // Station 4 Archers & 3 Crossbowmen atop elevated towers and gatehouses
-    const elevatedPosts: Array<{ building: Building | undefined; dx: number; dy: number; type: 'archer' | 'crossbowman' }> = [
+    // --- 3. Ready Garrison: 6 Archers + 4 Crossbowmen atop elevated fortifications ---
+    const elevatedPosts: Array<{
+      building: Building | undefined;
+      dx: number;
+      dy: number;
+      type: 'archer' | 'crossbowman';
+    }> = [
       { building: greatTower, dx: 0, dy: 0, type: 'crossbowman' },
       { building: greatTower, dx: 2, dy: 0, type: 'archer' },
       { building: greatTower, dx: 1, dy: 2, type: 'archer' },
+      { building: nwTower, dx: 0, dy: 0, type: 'archer' },
+      { building: nwTower, dx: 1, dy: 1, type: 'crossbowman' },
+      { building: neTower, dx: 0, dy: 0, type: 'archer' },
       { building: swTower, dx: 0, dy: 0, type: 'crossbowman' },
-      { building: swTower, dx: 1, dy: 1, type: 'archer' },
-      { building: seTower, dx: 0, dy: 1, type: 'crossbowman' },
-      { building: southGate ?? eastGate, dx: 0, dy: 0, type: 'archer' },
+      { building: seTower, dx: 1, dy: 1, type: 'archer' },
+      { building: southOuterGate ?? innerGate, dx: 0, dy: 0, type: 'crossbowman' },
+      { building: eastOuterGate ?? innerGate, dx: 0, dy: 1, type: 'archer' },
     ];
 
     for (const post of elevatedPosts) {
@@ -397,36 +436,45 @@ export class GameEngine {
       const sx = b.x + Math.min(post.dx, b.width - 1);
       const sy = b.y + Math.min(post.dy, b.height - 1);
       const unit = spawnUnit(this.state, post.type, 'player', sx, sy);
-      const height = b.wallHeight ?? (b.type === 'great_tower' ? 3 : b.type === 'square_tower' ? 2 : 1);
+      const height =
+        b.wallHeight ?? (b.type === 'great_tower' ? 3 : b.type === 'square_tower' ? 2 : 1);
       unit.wallHeight = Math.max(unit.wallHeight, height);
       unit.preferElevated = true;
     }
 
-    // Station 2 Pikemen, 2 Macemen & 2 Swordsmen in the inner courtyard
-    const courtyardQueue: Array<'pikeman' | 'maceman' | 'swordsman'> = [
+    // --- 4. Baileys Melee Garrison: 3 Pikemen, 4 Macemen, 3 Swordsmen ---
+    const baileyQueue: Array<'pikeman' | 'maceman' | 'swordsman'> = [
+      'pikeman',
       'pikeman',
       'pikeman',
       'maceman',
       'maceman',
+      'maceman',
+      'maceman',
+      'swordsman',
       'swordsman',
       'swordsman',
     ];
-    const courtyardCandidates: ReadonlyArray<readonly [number, number]> = [
+    const baileyCandidates: ReadonlyArray<readonly [number, number]> = [
       [kx - 1, ky + 3],
       [kx + 1, ky + 3],
       [kx - 2, ky + 4],
       [kx + 2, ky + 4],
       [kx, ky + 4],
-      [kx + 2, ky + 2],
-      [kx - 2, ky + 2],
-      [kx + 4, ky + 2],
+      [kx - 4, ky + 7],
+      [kx + 4, ky + 7],
+      [kx - 8, ky],
+      [kx + 8, ky],
+      [kx, ky + 8],
+      [kx - 2, ky + 8],
+      [kx + 2, ky + 8],
     ];
     let candidateIdx = 0;
-    for (const uType of courtyardQueue) {
+    for (const uType of baileyQueue) {
       let sx = kx;
       let sy = ky + 3;
-      while (candidateIdx < courtyardCandidates.length) {
-        const [cx, cy] = courtyardCandidates[candidateIdx++];
+      while (candidateIdx < baileyCandidates.length) {
+        const [cx, cy] = baileyCandidates[candidateIdx++];
         if (isTileWalkable(this.state, cx, cy)) {
           sx = cx;
           sy = cy;
@@ -436,8 +484,20 @@ export class GameEngine {
       spawnUnit(this.state, uType, 'player', sx, sy);
     }
 
-    // Configure 25-second prep countdown and alert the player
-    this.state.siege.countdownSeconds = 25;
+    // Configure ADVANCED_SIEGE_WAVES with 25-second prep countdown
+    const firstWave = ADVANCED_SIEGE_WAVES[0];
+    this.state.siege = {
+      currentWave: 0,
+      totalWaves: ADVANCED_SIEGE_WAVES.length,
+      phase: 'prep',
+      countdownSeconds: firstWave.prepSeconds,
+      activeWaveTitle: firstWave.title,
+      enemiesRemaining: 0,
+      totalEnemiesKilled: 0,
+      wallsBreached: 0,
+      siegeDefenseMode: true,
+    };
+
     pushScribeAlert(
       this.state,
       'info',

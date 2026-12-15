@@ -162,6 +162,8 @@ const BUILDING_COLORS: Record<BuildingType, { fill: string; stroke?: string }> =
   poleturner: { fill: '#a98e54' },
   blacksmith: { fill: '#c86e3b', stroke: '#3b1d0d' },
   barracks: { fill: '#4e7aa8', stroke: '#e8c458' },
+  kill_pit: { fill: '#6b4e2b', stroke: '#2c1e0e' },
+  brazier: { fill: '#e67324', stroke: '#5c2308' },
 };
 
 /**

@@ -4398,6 +4398,241 @@ function buildBarracksSprite(): SpriteEntry {
 }
 
 // ---------------------------------------------------------------------------
+// 24. KILL PIT / SPIKE TRAP (1x1) — Castle Defense Trap
+// ---------------------------------------------------------------------------
+function buildKillPitSprite(): SpriteEntry {
+  const w = 96;
+  const h = 110;
+  const ax = 48;
+  const ay = 82;
+  const [canvas, ctx] = createSpriteCanvas(w, h);
+
+  // Dark packed-earth & soft feathered AO shadow pad
+  drawFootprintBase(ctx, ax, ay, 0.46, '#4b3b2a', '#241a10');
+
+  const timberRim: BoxColors = OAK_TIMBER_DARK;
+
+  // Back rough-hewn timber pit curbing (NW & NE rims)
+  drawIsoBox(ctx, ax, ay, -0.41, -0.41, 0.41, -0.32, 0, 2.5, timberRim, 'wood');
+  drawIsoBox(ctx, ax, ay, -0.41, -0.32, -0.32, 0.41, 0, 2.5, timberRim, 'wood');
+
+  // Sunken dark-earth killing pit interior
+  poly(
+    ctx,
+    [
+      iso(ax, ay, -0.34, -0.34, 0.4),
+      iso(ax, ay, 0.34, -0.34, 0.4),
+      iso(ax, ay, 0.34, 0.34, 0.4),
+      iso(ax, ay, -0.34, 0.34, 0.4),
+    ],
+    '#1c130c',
+    '#120c07',
+    1,
+  );
+
+  // Inner sunken earthen wall shading (NW & NE inner faces)
+  poly(
+    ctx,
+    [
+      iso(ax, ay, -0.34, -0.34, 2.2),
+      iso(ax, ay, 0.34, -0.34, 2.2),
+      iso(ax, ay, 0.3, -0.3, 0.2),
+      iso(ax, ay, -0.3, -0.3, 0.2),
+    ],
+    '#2c1f14',
+  );
+  poly(
+    ctx,
+    [
+      iso(ax, ay, -0.34, -0.34, 2.2),
+      iso(ax, ay, -0.34, 0.34, 2.2),
+      iso(ax, ay, -0.3, 0.3, 0.2),
+      iso(ax, ay, -0.3, -0.3, 0.2),
+    ],
+    '#23180f',
+  );
+
+  // Deep shadow floor of the pit
+  poly(
+    ctx,
+    [
+      iso(ax, ay, -0.26, -0.26, 0.2),
+      iso(ax, ay, 0.28, -0.26, 0.2),
+      iso(ax, ay, 0.28, 0.28, 0.2),
+      iso(ax, ay, -0.26, 0.28, 0.2),
+    ],
+    '#120b06',
+  );
+
+  // Angled sharp iron-tipped oak stakes bristling out of the pit (sorted back-to-front)
+  const stakes: ReadonlyArray<{ u: number; v: number; leanX: number; height: number }> = [
+    { u: -0.18, v: -0.18, leanX: -2, height: 11 },
+    { u: 0.04, v: -0.2, leanX: 1, height: 12 },
+    { u: 0.2, v: -0.14, leanX: 2.5, height: 10 },
+    { u: -0.2, v: 0.04, leanX: -2.5, height: 11.5 },
+    { u: 0.0, v: 0.0, leanX: 0.5, height: 13.5 },
+    { u: 0.19, v: 0.05, leanX: 2, height: 11 },
+    { u: -0.14, v: 0.2, leanX: -1.5, height: 10.5 },
+    { u: 0.08, v: 0.21, leanX: 1.5, height: 11.5 },
+  ];
+
+  for (const s of stakes) {
+    const base = iso(ax, ay, s.u, s.v, 0.5);
+    const tip = { x: base.x + s.leanX, y: base.y - s.height };
+    const mid = {
+      x: base.x + s.leanX * 0.65,
+      y: base.y - s.height * 0.65,
+    };
+
+    // Dark outline casing for oak stake
+    line(ctx, base, tip, '#1a120b', 3.8);
+    // Tapered oak shaft
+    line(ctx, base, mid, '#6e5034', 2.4);
+    line(ctx, { x: base.x + 0.5, y: base.y }, { x: mid.x + 0.5, y: mid.y }, '#8b6844', 1);
+
+    // Sharp forged iron spike tip
+    poly(
+      ctx,
+      [
+        { x: mid.x - 1.5, y: mid.y + 0.5 },
+        tip,
+        { x: mid.x + 1.5, y: mid.y + 0.5 },
+      ],
+      '#b8c4cf',
+      '#1e242b',
+      0.8,
+    );
+    // Gleaming steel edge highlight
+    line(ctx, { x: mid.x - 0.3, y: mid.y }, tip, '#eef5fc', 0.9);
+  }
+
+  // Front rough timber curbing (SW & SE rims) framing the pit
+  drawIsoBox(ctx, ax, ay, -0.32, 0.32, 0.41, 0.41, 0, 2.5, timberRim, 'wood');
+  drawIsoBox(ctx, ax, ay, 0.32, -0.32, 0.41, 0.32, 0, 2.5, timberRim, 'wood');
+
+  return { canvas, anchorX: ax, anchorY: ay };
+}
+
+// ---------------------------------------------------------------------------
+// 25. FIRE BRAZIER (1x1) — Wrought-Iron Tripod Cauldron with Glowing Coals
+// ---------------------------------------------------------------------------
+function buildBrazierSprite(): SpriteEntry {
+  const w = 96;
+  const h = 110;
+  const ax = 48;
+  const ay = 82;
+  const [canvas, ctx] = createSpriteCanvas(w, h);
+
+  // Scorched cobblestone & ash hearth pad
+  drawFootprintBase(ctx, ax, ay, 0.42, '#5e5548', '#2a241d');
+
+  // Subtle dark-iron ash shadow under tripod
+  poly(
+    ctx,
+    [
+      iso(ax, ay, -0.22, -0.22, 0.4),
+      iso(ax, ay, 0.22, -0.22, 0.4),
+      iso(ax, ay, 0.22, 0.22, 0.4),
+      iso(ax, ay, -0.22, 0.22, 0.4),
+    ],
+    'rgba(18, 14, 10, 0.55)',
+  );
+
+  // Three splayed wrought-iron tripod legs converging up to the cauldron base
+  const feet: ReadonlyArray<[number, number]> = [
+    [0.0, -0.24],
+    [-0.22, 0.16],
+    [0.22, 0.16],
+  ];
+  const hub = iso(ax, ay, 0, 0, 11);
+  for (const [fu, fv] of feet) {
+    const foot = iso(ax, ay, fu, fv, 0.8);
+    line(ctx, foot, hub, '#191b1f', 4.2);
+    line(ctx, foot, hub, '#3c414a', 2.2);
+    // Iron foot pad
+    ctx.fillStyle = '#25282e';
+    ctx.fillRect(Math.round(foot.x - 2), Math.round(foot.y - 1), 4, 2);
+  }
+
+  // Wrought-iron cross brace ring at mid-height
+  const ringPts = [
+    iso(ax, ay, 0, -0.14, 6),
+    iso(ax, ay, 0.14, 0, 6),
+    iso(ax, ay, 0, 0.14, 6),
+    iso(ax, ay, -0.14, 0, 6),
+  ];
+  poly(ctx, ringPts, 'rgba(0,0,0,0)', '#2d3138', 1.8);
+
+  // Lower cauldron bowl & riveted iron base
+  const bowlBase = iso(ax, ay, 0, 0, 11);
+  ctx.fillStyle = '#262930';
+  ctx.strokeStyle = '#14161a';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(bowlBase.x, bowlBase.y - 2, 11, 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing red-orange coal & ember bed inside the basket
+  const coalCenter = iso(ax, ay, 0, 0, 15.5);
+  ctx.fillStyle = '#6e1408';
+  ctx.beginPath();
+  ctx.ellipse(coalCenter.x, coalCenter.y, 11.5, 6.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#c4330e';
+  ctx.beginPath();
+  ctx.ellipse(coalCenter.x, coalCenter.y - 0.5, 9.2, 4.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#f26b1d';
+  ctx.beginPath();
+  ctx.ellipse(coalCenter.x - 1, coalCenter.y - 1, 6.5, 3.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffb538';
+  ctx.beginPath();
+  ctx.ellipse(coalCenter.x, coalCenter.y - 1.2, 3.6, 1.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wrought-iron basket cage vertical ribs & upper rim
+  const rimY = coalCenter.y - 3.5;
+  const botY = bowlBase.y - 1;
+  const ribOffsets = [-10, -5, 0, 5, 10];
+  for (const rx of ribOffsets) {
+    line(
+      ctx,
+      { x: bowlBase.x + rx * 0.8, y: botY },
+      { x: coalCenter.x + rx * 1.05, y: rimY + (rx === 0 ? 4 : 2) },
+      '#22252b',
+      2,
+    );
+    line(
+      ctx,
+      { x: bowlBase.x + rx * 0.8, y: botY },
+      { x: coalCenter.x + rx * 1.05, y: rimY + (rx === 0 ? 4 : 2) },
+      '#4f5661',
+      0.8,
+    );
+  }
+
+  // Upper wrought-iron basket rim
+  ctx.strokeStyle = '#181a1f';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.ellipse(coalCenter.x, rimY + 2, 12, 6.2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#535a66';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.ellipse(coalCenter.x, rimY + 2, 12, 6.2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  return { canvas, anchorX: ax, anchorY: ay };
+}
+
+// ---------------------------------------------------------------------------
 // Building Sprite Cache / Atlas
 // ---------------------------------------------------------------------------
 export class BuildingSpriteAtlas {
@@ -4424,6 +4659,8 @@ export class BuildingSpriteAtlas {
     loadSpriteArtwork(this.staticSprites.bakery, bakeryArtUrl, 134, 132, 13, 8);
     this.staticSprites.flower_garden = buildFlowerGardenSprite();
     this.staticSprites.gallows = buildGallowsSprite();
+    this.staticSprites.kill_pit = buildKillPitSprite();
+    this.staticSprites.brazier = buildBrazierSprite();
     this.staticSprites.stone_wall = buildStoneWallSprite();
 
     this.stairsSprites = {

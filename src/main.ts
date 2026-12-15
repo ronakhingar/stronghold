@@ -22,7 +22,13 @@ import { UNIT_DEFS, type RecruitableUnitType, type RecruitUnitResult } from './s
 import { getCampaignChapter } from './sim/campaign';
 import { GameEngine } from './sim/engine';
 import { gridToScreenRotated, screenToTileRotated } from './sim/iso';
-import { generateValleyMap, getMapStats, getTile } from './sim/map';
+import {
+  generateValleyMap,
+  getMapStats,
+  getTile,
+  PLAYABLE_MAP_HEIGHT,
+  PLAYABLE_MAP_WIDTH,
+} from './sim/map';
 import { findNearestWalkableTile } from './sim/pathfinding';
 import type {
   Building,
@@ -228,8 +234,8 @@ function boot(): void {
     throw new Error('Missing #game-canvas or #hud-root in index.html');
   }
 
-  // Initialize deterministic valley map (48x48, seed 1066) & headless sim engine.
-  const initialMap = generateValleyMap(48, 48, 1066);
+  // Initialize deterministic valley map (80x80, seed 1066) & headless sim engine.
+  const initialMap = generateValleyMap(PLAYABLE_MAP_WIDTH, PLAYABLE_MAP_HEIGHT, 1066);
   const engine = new GameEngine(initialMap, 1);
   const audio = new MedievalAudio();
   const camera = new IsoCamera(window.innerWidth, window.innerHeight, DEFAULT_ZOOM);

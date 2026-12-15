@@ -104,6 +104,8 @@ export const BUILD_BUTTON_META: Record<
   poleturner: { shortLabel: 'Poleturner', tag: '2×2 · Spears', swatch: '#a68b52' },
   blacksmith: { shortLabel: 'Blacksmith', tag: '2×2 · Swords', swatch: '#c46c3b' },
   barracks: { shortLabel: 'Barracks', tag: '3×3 · Troops', swatch: '#4f7aa8' },
+  kill_pit: { shortLabel: 'Spike Trap', tag: '1×1 · 45 Dmg', swatch: '#6b4e2b' },
+  brazier: { shortLabel: 'Fire Brazier', tag: '1×1 · Fire Arrow', swatch: '#e67324' },
 };
 
 interface BuildTabConfig {
@@ -131,7 +133,15 @@ const BUILD_TABS: readonly BuildTabConfig[] = [
   {
     id: 'castle',
     label: 'Castle',
-    buildings: ['stone_wall', 'stone_stairs', 'gatehouse', 'square_tower', 'great_tower'],
+    buildings: [
+      'stone_wall',
+      'stone_stairs',
+      'gatehouse',
+      'square_tower',
+      'great_tower',
+      'kill_pit',
+      'brazier',
+    ],
   },
   {
     id: 'military',
@@ -241,6 +251,8 @@ function getBuildingStatusText(building: Readonly<Building>): string {
   if (building.type === 'great_tower') return 'Great Tower · H3';
   if (building.type === 'armoury') return 'Weapons Vault';
   if (building.type === 'barracks') return 'Recruit Troops';
+  if (building.type === 'kill_pit') return `Charges: ${building.trapCharges ?? 3}/3`;
+  if (building.type === 'brazier') return 'Ignites arrows within 3.5 tiles';
   if (building.workerIds.length === 0) return 'Awaiting Workers';
   if (building.active) {
     if (building.type === 'apple_orchard' || building.type === 'wheat_farm') {
@@ -1739,7 +1751,9 @@ export class ScribeHud {
               ? `:r${idlePeasants}:${state.resources.gold}:${state.resources.bows}:${state.resources.crossbows}:${state.resources.spears}:${state.resources.pikes}:${state.resources.swords}:${state.resources.maces}`
               : inspectedBuilding.type === 'armoury'
                 ? `:a${state.resources.bows}:${state.resources.crossbows}:${state.resources.spears}:${state.resources.pikes}:${state.resources.swords}:${state.resources.maces}`
-                : '';
+                : inspectedBuilding.type === 'kill_pit'
+                  ? `:k${inspectedBuilding.trapCharges ?? 3}`
+                  : '';
       const key = `b:${inspectedBuilding.id}:${inspectedBuilding.hp}:${inspectedBuilding.workerIds.length}:${inspectedBuilding.active}:${Math.round(inspectedBuilding.workProgress * 20)}${extraKey}`;
       if (key === this.lastInspectorKey) return;
       this.lastInspectorKey = key;
